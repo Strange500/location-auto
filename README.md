@@ -28,6 +28,18 @@ Sous Windows, définissez la variable avec `$env:DB_PASSWORD = 'choisir-un-mot-d
 
 Si vous changez `DB_PORT`, alignez aussi le port de `DB_URL`. Après avoir arrêté l’application, utilisez `docker compose down` pour arrêter PostgreSQL.
 
+## Démarrer avec des données de démonstration
+
+Après avoir démarré PostgreSQL, lancez l’application avec le profil `demo`.
+
+```sh
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
+```
+
+Le premier lancement ajoute trois clients, quatre véhicules et six contrats fictifs. L’écran **Contrats** contient un départ prêt à être enregistré, une location en cours qui arrive à échéance après cinq minutes, une location déjà en retard et des contrats dans l’historique. Dans **Véhicules**, la Citroën C3 est en panne et peut être remise en service.
+
+Les dates sont calculées au moment du premier chargement. Les redémarrages conservent les exemples et les actions déjà réalisées. Utilisez une base de développement dédiée pour repartir avec des échéances neuves.
+
 ## Essayer les parcours
 
 1. Créez un client fictif et un véhicule dans leurs écrans respectifs.
