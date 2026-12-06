@@ -1,8 +1,9 @@
-package fr.ecole.location.vehicule;
+package fr.ecole.location.vehicule.repository;
 
 import java.util.List;
 import java.util.Optional;
 
+import fr.ecole.location.vehicule.model.Vehicule;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;

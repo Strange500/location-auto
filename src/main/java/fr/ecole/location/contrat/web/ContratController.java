@@ -1,9 +1,12 @@
-package fr.ecole.location.contrat;
+package fr.ecole.location.contrat.web;
 
-import fr.ecole.location.RegleMetierException;
-import fr.ecole.location.client.ClientService;
-import fr.ecole.location.vehicule.EtatVehicule;
-import fr.ecole.location.vehicule.VehiculeService;
+import fr.ecole.location.client.service.ClientService;
+import fr.ecole.location.commun.RegleMetierException;
+import fr.ecole.location.contrat.dto.NouvelleReservation;
+import fr.ecole.location.contrat.service.ContratService;
+import fr.ecole.location.contrat.service.HorairesAgence;
+import fr.ecole.location.vehicule.model.EtatVehicule;
+import fr.ecole.location.vehicule.service.VehiculeService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

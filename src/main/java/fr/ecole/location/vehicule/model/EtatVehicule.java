@@ -1,4 +1,4 @@
-package fr.ecole.location.vehicule;
+package fr.ecole.location.vehicule.model;
 
 public enum EtatVehicule {
     DISPONIBLE("Disponible"),

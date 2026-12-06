@@ -1,4 +1,4 @@
-package fr.ecole.location.vehicule;
+package fr.ecole.location.vehicule.model;
 
 import java.time.LocalDate;
 import java.util.Locale;
@@ -28,13 +28,13 @@ public class Vehicule {
     protected Vehicule() {
     }
 
-    Vehicule(NouveauVehicule formulaire) {
-        marque = formulaire.marque().strip();
-        modele = formulaire.modele().strip();
-        motorisation = formulaire.motorisation().strip();
-        couleur = formulaire.couleur().strip();
-        immatriculation = formulaire.immatriculation().strip().toUpperCase(Locale.ROOT);
-        dateAcquisition = formulaire.dateAcquisition();
+    public Vehicule(String marque, String modele, String motorisation, String couleur, String immatriculation, LocalDate dateAcquisition) {
+        this.marque = marque.strip();
+        this.modele = modele.strip();
+        this.motorisation = motorisation.strip();
+        this.couleur = couleur.strip();
+        this.immatriculation = immatriculation.strip().toUpperCase(Locale.ROOT);
+        this.dateAcquisition = dateAcquisition;
         etat = EtatVehicule.DISPONIBLE;
     }
 

@@ -1,4 +1,4 @@
-package fr.ecole.location.contrat;
+package fr.ecole.location.contrat.model;
 
 public enum StatutContrat {
     EN_ATTENTE("En attente"),

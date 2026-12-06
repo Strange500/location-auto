@@ -1,4 +1,4 @@
-package fr.ecole.location.contrat;
+package fr.ecole.location.contrat.service;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
-import fr.ecole.location.RegleMetierException;
+import fr.ecole.location.commun.RegleMetierException;
 import org.springframework.stereotype.Component;
 
 import static java.time.temporal.ChronoUnit.MICROS;

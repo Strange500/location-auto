@@ -26,6 +26,17 @@ flowchart LR
 | Flyway et validation du schéma par Hibernate | Les migrations SQL versionnent la structure de la base. Au démarrage, Hibernate vérifie la compatibilité des mappings avec le schéma. |
 | Spring Scheduling et `Clock` injectée | Toutes les dix secondes par défaut, une tâche sélectionne les véhicules concernés par une échéance. Le service vérifie de nouveau leur situation sous verrou avant d’appliquer la transition. Les tests pilotent l’horloge pour reproduire les cas de retard avec des horaires précis. |
 
+### Organisation des packages
+
+La classe `LocationAutoApplication` se trouve à la racine `fr.ecole.location`. Spring Boot y démarre la détection des composants et des entités. Les fonctionnalités partagent la même structure de sous-packages. [Organisation du code Spring Boot](https://docs.spring.io/spring-boot/reference/using/structuring-your-code.html)
+
+| Package | Responsabilité |
+| --- | --- |
+| `client`, `vehicule`, `contrat` | Trois fonctionnalités. Chacune contient `web` pour les contrôleurs MVC, `dto` pour les données saisies, `service` pour les opérations métier, `model` pour les entités et `repository` pour l’accès aux données. |
+| `contrat.scheduling` | Tâche qui sélectionne les échéances et délègue leur traitement au service des contrats. |
+| `config` | Configuration de l’horloge, du fuseau de l’agence et de la planification. |
+| `commun`, `web`, `demo` | Exception métier partagée, route d’accueil et chargement des données fictives. |
+
 ## Modèle de données
 
 Chaque contrat concerne **un client et un véhicule**. Un client peut être associé à plusieurs contrats simultanés sur des véhicules différents. Un véhicule conserve l’historique de ses locations.
@@ -77,7 +88,7 @@ Le schéma impose aussi l’unicité du trio **nom, prénom et date de naissance
 
 Le planning utilise des créneaux à borne de fin exclue. Un contrat qui se termine à 14 h et un contrat qui commence à 14 h peuvent donc coexister. La remise des clés exige que le véhicule soit disponible et que le créneau du contrat soit ouvert.
 
-La disponibilité du planning est vérifiée dans `ContratService.reserver`. Le service prend un **verrou d’écriture sur le véhicule** (`PESSIMISTIC_WRITE`), vérifie ses réservations et enregistre la demande dans la même transaction. Une seconde demande concurrente pour ce véhicule attend la fin de la première transaction avant de vérifier le planning. La base protège également l’unicité d’un contrat actif par véhicule avec un index partiel sur les contrats `EN_COURS` et `EN_RETARD`. [Service de location](src/main/java/fr/ecole/location/contrat/ContratService.java) · [Verrou du véhicule](src/main/java/fr/ecole/location/vehicule/VehiculeRepository.java)
+La disponibilité du planning est vérifiée dans `ContratService.reserver`. Le service prend un **verrou d’écriture sur le véhicule** (`PESSIMISTIC_WRITE`), vérifie ses réservations et enregistre la demande dans la même transaction. Une seconde demande concurrente pour ce véhicule attend la fin de la première transaction avant de vérifier le planning. La base protège également l’unicité d’un contrat actif par véhicule avec un index partiel sur les contrats `EN_COURS` et `EN_RETARD`. [Service de location](src/main/java/fr/ecole/location/contrat/service/ContratService.java) · [Verrou du véhicule](src/main/java/fr/ecole/location/vehicule/repository/VehiculeRepository.java)
 
 ### Cycle du contrat
 

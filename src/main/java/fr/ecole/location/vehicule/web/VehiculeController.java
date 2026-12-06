@@ -1,7 +1,9 @@
-package fr.ecole.location.vehicule;
+package fr.ecole.location.vehicule.web;
 
-import fr.ecole.location.RegleMetierException;
-import fr.ecole.location.contrat.ContratService;
+import fr.ecole.location.commun.RegleMetierException;
+import fr.ecole.location.contrat.service.ContratService;
+import fr.ecole.location.vehicule.dto.NouveauVehicule;
+import fr.ecole.location.vehicule.service.VehiculeService;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;

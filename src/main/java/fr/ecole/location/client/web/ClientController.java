@@ -1,5 +1,7 @@
-package fr.ecole.location.client;
+package fr.ecole.location.client.web;
 
+import fr.ecole.location.client.dto.NouveauClient;
+import fr.ecole.location.client.service.ClientService;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;

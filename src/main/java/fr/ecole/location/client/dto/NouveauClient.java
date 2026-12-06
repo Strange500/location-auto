@@ -1,4 +1,4 @@
-package fr.ecole.location.client;
+package fr.ecole.location.client.dto;
 
 import java.time.LocalDate;
 

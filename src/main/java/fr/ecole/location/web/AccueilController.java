@@ -1,4 +1,4 @@
-package fr.ecole.location;
+package fr.ecole.location.web;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;

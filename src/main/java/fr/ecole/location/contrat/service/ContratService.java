@@ -1,24 +1,29 @@
-package fr.ecole.location.contrat;
+package fr.ecole.location.contrat.service;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
-import fr.ecole.location.RegleMetierException;
-import fr.ecole.location.client.Client;
-import fr.ecole.location.client.ClientRepository;
-import fr.ecole.location.vehicule.Vehicule;
-import fr.ecole.location.vehicule.VehiculeRepository;
+import fr.ecole.location.client.model.Client;
+import fr.ecole.location.client.repository.ClientRepository;
+import fr.ecole.location.commun.RegleMetierException;
+import fr.ecole.location.contrat.dto.NouvelleReservation;
+import fr.ecole.location.contrat.model.Contrat;
+import fr.ecole.location.contrat.model.MotifAnnulation;
+import fr.ecole.location.contrat.model.StatutContrat;
+import fr.ecole.location.contrat.repository.ContratRepository;
+import fr.ecole.location.vehicule.model.Vehicule;
+import fr.ecole.location.vehicule.repository.VehiculeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import static fr.ecole.location.contrat.StatutContrat.ANNULE;
-import static fr.ecole.location.contrat.StatutContrat.EN_ATTENTE;
-import static fr.ecole.location.contrat.StatutContrat.EN_COURS;
-import static fr.ecole.location.contrat.StatutContrat.EN_RETARD;
-import static fr.ecole.location.vehicule.EtatVehicule.DISPONIBLE;
-import static fr.ecole.location.vehicule.EtatVehicule.EN_LOCATION;
-import static fr.ecole.location.vehicule.EtatVehicule.EN_PANNE;
+import static fr.ecole.location.contrat.model.StatutContrat.ANNULE;
+import static fr.ecole.location.contrat.model.StatutContrat.EN_ATTENTE;
+import static fr.ecole.location.contrat.model.StatutContrat.EN_COURS;
+import static fr.ecole.location.contrat.model.StatutContrat.EN_RETARD;
+import static fr.ecole.location.vehicule.model.EtatVehicule.DISPONIBLE;
+import static fr.ecole.location.vehicule.model.EtatVehicule.EN_LOCATION;
+import static fr.ecole.location.vehicule.model.EtatVehicule.EN_PANNE;
 import static java.time.temporal.ChronoUnit.MINUTES;
 
 @Service

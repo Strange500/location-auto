@@ -1,4 +1,4 @@
-package fr.ecole.location.client;
+package fr.ecole.location.client.model;
 
 import java.time.LocalDate;
 import java.util.Locale;
@@ -22,12 +22,12 @@ public class Client {
     protected Client() {
     }
 
-    Client(NouveauClient formulaire) {
-        nom = formulaire.nom().strip();
-        prenom = formulaire.prenom().strip();
-        dateNaissance = formulaire.dateNaissance();
-        numeroPermis = formulaire.numeroPermis().strip().toUpperCase(Locale.ROOT);
-        adresse = formulaire.adresse().strip();
+    public Client(String nom, String prenom, LocalDate dateNaissance, String numeroPermis, String adresse) {
+        this.nom = nom.strip();
+        this.prenom = prenom.strip();
+        this.dateNaissance = dateNaissance;
+        this.numeroPermis = numeroPermis.strip().toUpperCase(Locale.ROOT);
+        this.adresse = adresse.strip();
     }
 
     public Long getId() { return id; }

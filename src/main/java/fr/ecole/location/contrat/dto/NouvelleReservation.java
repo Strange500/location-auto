@@ -1,4 +1,4 @@
-package fr.ecole.location.contrat;
+package fr.ecole.location.contrat.dto;
 
 import java.time.LocalDateTime;
 

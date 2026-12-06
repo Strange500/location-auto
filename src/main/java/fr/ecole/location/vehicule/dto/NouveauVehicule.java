@@ -1,4 +1,4 @@
-package fr.ecole.location.vehicule;
+package fr.ecole.location.vehicule.dto;
 
 import java.time.LocalDate;
 

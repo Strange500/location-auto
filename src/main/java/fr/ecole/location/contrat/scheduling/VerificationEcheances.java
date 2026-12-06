@@ -1,5 +1,8 @@
-package fr.ecole.location.contrat;
+package fr.ecole.location.contrat.scheduling;
 
+import fr.ecole.location.contrat.repository.ContratRepository;
+import fr.ecole.location.contrat.service.ContratService;
+import fr.ecole.location.contrat.service.HorairesAgence;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;

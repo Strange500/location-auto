@@ -1,10 +1,10 @@
-package fr.ecole.location.contrat;
+package fr.ecole.location.contrat.model;
 
 import java.time.Instant;
 
-import fr.ecole.location.client.Client;
-import fr.ecole.location.vehicule.EtatVehicule;
-import fr.ecole.location.vehicule.Vehicule;
+import fr.ecole.location.client.model.Client;
+import fr.ecole.location.vehicule.model.EtatVehicule;
+import fr.ecole.location.vehicule.model.Vehicule;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -44,7 +44,7 @@ public class Contrat {
     protected Contrat() {
     }
 
-    Contrat(Client client, Vehicule vehicule, Instant debut, Instant fin) {
+    public Contrat(Client client, Vehicule vehicule, Instant debut, Instant fin) {
         this.client = client;
         this.vehicule = vehicule;
         debutPrevu = debut;
@@ -81,27 +81,27 @@ public class Contrat {
                 && retourReel == null;
     }
 
-    void demarrer(Instant maintenant) {
+    public void demarrer(Instant maintenant) {
         departReel = maintenant;
         statut = StatutContrat.EN_COURS;
     }
 
-    void signalerRetard() {
+    public void signalerRetard() {
         statut = StatutContrat.EN_RETARD;
     }
 
-    void terminer(Instant maintenant) {
+    public void terminer(Instant maintenant) {
         retourReel = maintenant;
         statut = StatutContrat.TERMINE;
     }
 
-    void annuler(MotifAnnulation motif, Instant maintenant) {
+    public void annuler(MotifAnnulation motif, Instant maintenant) {
         motifAnnulation = motif;
         annuleLe = maintenant;
         statut = StatutContrat.ANNULE;
     }
 
-    void enregistrerRecuperation(Instant maintenant) {
+    public void enregistrerRecuperation(Instant maintenant) {
         retourReel = maintenant;
     }
 }
