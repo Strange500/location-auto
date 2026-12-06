@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Contrats')}"></head>
+<body>
+<header th:replace="~{fragments :: navigation('contrats')}"></header>
+<main class="shell main">
+    <div class="page-heading"><h1>Contrats</h1></div>
+    <div th:replace="~{fragments :: notifications}"></div>
+    <div class="page-layout">
+        <section class="panel" aria-labelledby="titre-planning">
+            <div class="panel-heading">
+                <h2 id="titre-planning">Planning des locations</h2>
+                <span class="count" th:text="${#lists.size(contrats)}"></span>
+            </div>
+            <p class="empty" th:if="${#lists.isEmpty(contrats)}">Aucune réservation enregistrée.</p>
+            <ul class="entries" th:unless="${#lists.isEmpty(contrats)}">
+                <li class="entry" th:each="contrat : ${contrats}" th:id="|contrat-${contrat.id}|">
+                    <div class="entry-heading">
+                        <div>
+                            <h3 th:text="${contrat.vehicule.designation}"></h3>
+                            <p class="entry-subtitle">
+                                <span class="identifier" th:text="${contrat.vehicule.immatriculation}"></span>
+                                <span class="separator" aria-hidden="true">·</span>
+                                <span th:text="${contrat.client.nomComplet}"></span>
+                            </p>
+                        </div>
+                        <div class="entry-status">
+                            <span class="reference" th:text="|N° ${contrat.id}|"></span>
+                            <span class="badge" th:classappend="${contrat.statut.name()}" th:text="${contrat.statut.libelle}"></span>
+                        </div>
+                    </div>
+                    <dl class="facts">
+                        <div>
+                            <dt>Départ prévu</dt><dd th:text="${horaires.afficher(contrat.debutPrevu)}"></dd>
+                        </div>
+                        <div>
+                            <dt>Retour prévu</dt><dd th:text="${horaires.afficher(contrat.finPrevue)}"></dd>
+                        </div>
+                        <div th:if="${contrat.departReel != null}">
+                            <dt>Départ réel</dt><dd th:text="${horaires.afficher(contrat.departReel)}"></dd>
+                        </div>
+                        <div th:if="${contrat.retourReel != null}">
+                            <dt th:text="${contrat.motifAnnulation?.name() == 'PANNE' ? 'Récupération' : 'Retour réel'}"></dt>
+                            <dd th:text="${horaires.afficher(contrat.retourReel)}"></dd>
+                        </div>
+                        <div th:if="${contrat.annuleLe != null}">
+                            <dt th:text="${contrat.departReel == null ? 'Annulation' : 'Arrêt de la location'}"></dt>
+                            <dd th:text="${horaires.afficher(contrat.annuleLe)}"></dd>
+                        </div>
+                    </dl>
+                    <p class="reason" th:if="${contrat.motifAnnulation != null}" th:text="${contrat.motifAnnulation.libelle}"></p>
+                    <div class="actions" th:if="${contrat.peutDemarrer(maintenant) || contrat.estActif() || contrat.attendRecuperation()}">
+                        <form method="post" th:if="${contrat.peutDemarrer(maintenant)}"
+                              th:action="@{/contrats/{id}/depart(id=${contrat.id})}">
+                            <button class="button secondary" type="submit">Remettre les clés</button>
+                        </form>
+                        <form method="post" th:if="${contrat.estActif()}"
+                              th:action="@{/contrats/{id}/retour(id=${contrat.id})}">
+                            <button class="button secondary" type="submit">Enregistrer le retour</button>
+                        </form>
+                        <form method="post" th:if="${contrat.attendRecuperation()}"
+                              th:action="@{/contrats/{id}/recuperation(id=${contrat.id})}">
+                            <button class="button secondary" type="submit">Enregistrer la récupération</button>
+                        </form>
+                    </div>
+                </li>
+            </ul>
+        </section>
+
+        <section class="panel form-panel" aria-labelledby="titre-formulaire">
+            <div class="panel-heading"><h2 id="titre-formulaire">Nouvelle réservation</h2></div>
+            <div class="empty" th:if="${#lists.isEmpty(clients) || #lists.isEmpty(vehicules)}">
+                <p th:if="${#lists.isEmpty(clients)}"><a th:href="@{/clients}">Ajoutez un client</a> pour créer un contrat.</p>
+                <p th:if="${#lists.isEmpty(vehicules)}"><a th:href="@{/vehicules}">Consultez le parc</a> pour disposer d’un véhicule réservable.</p>
+            </div>
+            <form class="editor" method="post" th:action="@{/contrats}" th:object="${formulaire}"
+                  th:unless="${#lists.isEmpty(clients) || #lists.isEmpty(vehicules)}">
+                <div class="notification error" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                    <p th:each="message : ${#fields.globalErrors()}" th:text="${message}"></p>
+                </div>
+                <div class="field">
+                    <label for="clientId">Client</label>
+                    <select th:field="*{clientId}" required>
+                        <option value="">Choisir un client</option>
+                        <option th:each="client : ${clients}" th:value="${client.id}"
+                                th:text="|${client.nomComplet} · ${client.numeroPermis}|"></option>
+                    </select>
+                    <p class="field-error" th:errors="*{clientId}"></p>
+                </div>
+                <div class="field">
+                    <label for="vehiculeId">Véhicule</label>
+                    <select th:field="*{vehiculeId}" required>
+                        <option value="">Choisir un véhicule</option>
+                        <option th:each="vehicule : ${vehicules}" th:value="${vehicule.id}"
+                                th:text="|${vehicule.designation} · ${vehicule.immatriculation}|"></option>
+                    </select>
+                    <p class="field-error" th:errors="*{vehiculeId}"></p>
+                </div>
+                <div class="field">
+                    <label for="debut">Départ prévu</label>
+                    <input type="datetime-local" th:field="*{debut}" aria-describedby="fuseau" required>
+                    <p class="field-error" th:errors="*{debut}"></p>
+                </div>
+                <div class="field">
+                    <label for="fin">Retour prévu</label>
+                    <input type="datetime-local" th:field="*{fin}" aria-describedby="fuseau" required>
+                    <p class="field-error" th:errors="*{fin}"></p>
+                </div>
+                <p class="hint" id="fuseau" th:text="|Heures locales · ${horaires.fuseau}|"></p>
+                <button class="button primary" type="submit">Créer la réservation</button>
+            </form>
+        </section>
+    </div>
+</main>
+</body>
+</html>

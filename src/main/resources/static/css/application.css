@@ -1,0 +1,278 @@
+:root {
+    color-scheme: light;
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+    color: #172a35;
+    background: #f3f5f4;
+    --ink: #172a35;
+    --muted: #4f626c;
+    --accent: #006659;
+    --border: #dce5e2;
+    --surface: #fff;
+    --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+a { color: var(--accent); text-underline-offset: .17em; }
+
+button, input, textarea, select { font: inherit; }
+
+:focus-visible {
+    outline: 3px solid #009c88;
+    outline-offset: 3px;
+}
+
+.shell {
+    width: min(1120px, calc(100% - 48px));
+    margin-inline: auto;
+}
+
+.site-header {
+    background: #132d37;
+    color: #fff;
+}
+
+.header-layout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 67px;
+    gap: 20px;
+}
+
+.wordmark {
+    color: #fff;
+    font-size: 1.24rem;
+    font-weight: 750;
+    letter-spacing: -.05em;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.wordmark span { color: #8fe6ca; }
+
+nav { display: flex; gap: 6px; }
+
+nav a {
+    padding: 9px 13px;
+    border-radius: 7px;
+    color: #ddedec;
+    font-size: .9rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+nav a:hover, nav a[aria-current="page"] {
+    background: #25504e;
+    color: #fff;
+}
+
+.main { padding-block: 36px 64px; }
+
+.page-heading { margin-bottom: 23px; }
+
+h1, h2, h3, p { margin: 0; }
+
+h1 {
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    line-height: 1.1;
+    letter-spacing: -.055em;
+}
+
+h2 {
+    font-size: 1.08rem;
+    letter-spacing: -.025em;
+}
+
+h3 { font-size: 1rem; }
+
+.page-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(310px, 360px);
+    align-items: start;
+    gap: 22px;
+}
+
+.panel {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+}
+
+.count {
+    min-width: 25px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: #eaf1ee;
+    color: #36544d;
+    font-size: .78rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.empty { padding: 22px; color: var(--muted); line-height: 1.55; }
+.empty p + p { margin-top: 6px; }
+
+.editor, .field {
+    display: grid;
+    min-width: 0;
+    gap: 7px;
+}
+
+.editor { padding: 21px 22px; gap: 15px; }
+
+.field-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+label { font-size: .86rem; font-weight: 650; }
+
+input, select, textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid #bfcdca;
+    border-radius: 7px;
+    color: var(--ink);
+    background: white;
+}
+
+textarea { resize: vertical; }
+
+.hint, .field-error { font-size: .8rem; }
+.hint { color: var(--muted); }
+.field-error { color: #a22938; }
+
+.button {
+    padding: 9px 13px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: .86rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.primary { color: white; background: var(--accent); }
+.primary:hover { background: #004e45; }
+.secondary { color: #075d52; border-color: #aacfc4; background: #f1f8f6; }
+.secondary:hover { background: #e3f1ec; }
+.danger { color: #9c2e3a; border-color: #e7c4c6; background: #fff6f6; }
+.danger:hover { background: #fce9e9; }
+
+.notification {
+    padding: 11px 14px;
+    margin-bottom: 17px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    font-size: .9rem;
+    line-height: 1.45;
+}
+
+.editor .notification { margin: 0; }
+.notification.success { color: #07533f; background: #e8f7ef; border-color: #c4e7d4; }
+.notification.error { color: #812234; background: #fff0f2; border-color: #edcad1; }
+
+.table-wrap { overflow-x: auto; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: .86rem;
+}
+
+th, td {
+    padding: 12px 14px;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+th:first-child { padding-left: 22px; }
+thead { color: var(--muted); background: #f7f9f8; }
+tbody tr + tr { border-top: 1px solid var(--border); }
+
+.identifier, .reference, .facts dd { font-variant-numeric: tabular-nums; }
+.identifier { white-space: nowrap; color: var(--muted); }
+
+.entries {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.entry {
+    padding: 19px 22px;
+    overflow-wrap: anywhere;
+}
+
+.entry + .entry { border-top: 1px solid var(--border); }
+
+.entry-heading, .entry-status, .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.entry-heading { justify-content: space-between; }
+.entry-subtitle, .reference, .entry .identifier { font-size: .84rem; color: var(--muted); }
+.entry-subtitle { margin-top: 5px; }
+.separator { margin-inline: 5px; }
+
+.badge {
+    border-radius: 20px;
+    padding: 4px 9px;
+    background: #eaf0f3;
+    color: #304c59;
+    font-size: .79rem;
+    font-weight: 700;
+}
+
+.badge.DISPONIBLE, .badge.TERMINE { background: #e1f4eb; color: #12563c; }
+.badge.EN_LOCATION, .badge.EN_COURS { background: #e5eefb; color: #214b80; }
+.badge.EN_RETARD { background: #fff2cc; color: #734f00; }
+.badge.EN_PANNE, .badge.ANNULE { background: #fae7e9; color: #8b2a38; }
+
+.facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px 16px;
+    margin: 14px 0 0;
+    font-size: .87rem;
+}
+
+.vehicle-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.facts dt { margin-bottom: 3px; color: var(--muted); font-size: .78rem; }
+.facts dd { margin: 0; }
+.reason { margin-top: 12px; color: #812234; font-size: .86rem; }
+.actions { margin-top: 15px; }
+
+@media (max-width: 830px) {
+    .page-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+    .shell { width: calc(100% - 28px); }
+    .header-layout { min-height: 58px; gap: 7px; }
+    .wordmark { font-size: 1.03rem; }
+    nav { gap: 2px; }
+    nav a { padding: 8px 7px; font-size: .8rem; }
+    .main { padding-top: 25px; }
+    .entry, .panel-heading, .editor, .empty { padding-inline: 15px; }
+    .vehicle-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
