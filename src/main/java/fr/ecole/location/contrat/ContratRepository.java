@@ -16,6 +16,23 @@ public interface ContratRepository extends JpaRepository<Contrat, Long> {
     @Query("select c.vehicule.id from Contrat c where c.id = :contratId")
     Optional<Long> trouverVehiculeId(Long contratId);
 
+    @Query("""
+            select actif.vehicule.id
+            from Contrat actif
+            where actif.vehicule.etat = fr.ecole.location.vehicule.EtatVehicule.EN_LOCATION
+              and actif.finPrevue <= :maintenant
+              and (
+                actif.statut = fr.ecole.location.contrat.StatutContrat.EN_COURS
+                or (actif.statut = fr.ecole.location.contrat.StatutContrat.EN_RETARD and exists (
+                    select 1 from Contrat suivant
+                    where suivant.vehicule = actif.vehicule
+                      and suivant.statut = fr.ecole.location.contrat.StatutContrat.EN_ATTENTE
+                      and suivant.debutPrevu between actif.finPrevue and :maintenant
+                ))
+              )
+            """)
+    List<Long> trouverVehiculesAvecEcheance(Instant maintenant);
+
     boolean existsByVehiculeIdAndStatutInAndDebutPrevuLessThanAndFinPrevueGreaterThan(
             Long vehiculeId, Collection<StatutContrat> statuts, Instant fin, Instant debut);
 

@@ -24,7 +24,7 @@ flowchart LR
 | Spring MVC, Thymeleaf et Bean Validation | Le rendu côté serveur couvre les trois écrans avec le même projet Java. Les formulaires appliquent les contraintes de saisie et affichent les erreurs au point où l’agent peut les corriger. |
 | Spring Data JPA et PostgreSQL | Les repositories fournissent les accès courants et la requête de chevauchement. PostgreSQL garantit les unicités, l’intégrité des références et la cohérence des dates. |
 | Flyway et validation du schéma par Hibernate | Les migrations SQL versionnent la structure de la base. Au démarrage, Hibernate vérifie la compatibilité des mappings avec le schéma. |
-| Spring Scheduling et `Clock` injectée | Une tâche vérifie les échéances toutes les dix secondes par défaut. Les tests pilotent l’horloge pour reproduire les cas de retard avec des horaires précis. |
+| Spring Scheduling et `Clock` injectée | Toutes les dix secondes par défaut, une tâche sélectionne les véhicules concernés par une échéance. Le service vérifie de nouveau leur situation sous verrou avant d’appliquer la transition. Les tests pilotent l’horloge pour reproduire les cas de retard avec des horaires précis. |
 
 ## Modèle de données
 

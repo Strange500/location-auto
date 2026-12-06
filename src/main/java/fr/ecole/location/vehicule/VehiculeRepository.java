@@ -14,7 +14,4 @@ public interface VehiculeRepository extends JpaRepository<Vehicule, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Vehicule v where v.id = :id")
     Optional<Vehicule> verrouiller(Long id);
-
-    @Query("select v.id from Vehicule v where v.etat = :etat")
-    List<Long> trouverIdsParEtat(EtatVehicule etat);
 }

@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import fr.ecole.location.client.ClientService;
 import fr.ecole.location.client.NouveauClient;
 import fr.ecole.location.contrat.Contrat;
+import fr.ecole.location.contrat.ContratRepository;
 import fr.ecole.location.contrat.ContratService;
 import fr.ecole.location.contrat.MotifAnnulation;
 import fr.ecole.location.contrat.NouvelleReservation;
@@ -63,6 +64,7 @@ class LocationAutoIntegrationTest {
     @Autowired private ClientService clients;
     @Autowired private VehiculeService vehicules;
     @Autowired private ContratService contrats;
+    @Autowired private ContratRepository reservations;
     @Autowired private MockMvc mvc;
     @Autowired private HorlogeTest horloge;
 
@@ -198,7 +200,15 @@ class LocationAutoIntegrationTest {
         Long bloque = reserver(vehicule, 120, 180);
         Long futur = reserver(vehicule, 240, 300);
         contrats.remettre(premier);
+        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
+
+        horloge.placer(DEBUT.plusSeconds(3600));
+        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).containsExactly(vehicule);
+        contrats.actualiserEcheances(vehicule);
+        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
+
         horloge.placer(DEBUT.plusSeconds(7200));
+        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).containsExactly(vehicule);
         contrats.actualiserEcheances(vehicule);
 
         assertThat(contrat(premier).getStatut()).isEqualTo(EN_RETARD);
@@ -206,6 +216,7 @@ class LocationAutoIntegrationTest {
         assertThat(contrat(bloque).getMotifAnnulation()).isEqualTo(MotifAnnulation.RETARD_PRECEDENT);
         assertThat(contrat(bloque).getAnnuleLe()).isEqualTo(DEBUT.plusSeconds(7200));
         assertThat(contrat(futur).getStatut()).isEqualTo(EN_ATTENTE);
+        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
     }
 
     @Test
