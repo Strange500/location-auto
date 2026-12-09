@@ -1,94 +1,72 @@
 package fr.ecole.location.contrat.web;
 
-import fr.ecole.location.client.service.ClientService;
-import fr.ecole.location.commun.RegleMetierException;
+import java.net.URI;
+import java.util.List;
+
+import fr.ecole.location.commun.HorairesAgence;
+import fr.ecole.location.contrat.dto.ContratOutput;
 import fr.ecole.location.contrat.dto.NouvelleReservation;
+import fr.ecole.location.contrat.model.Contrat;
 import fr.ecole.location.contrat.service.ContratService;
-import fr.ecole.location.contrat.service.HorairesAgence;
-import fr.ecole.location.vehicule.model.EtatVehicule;
-import fr.ecole.location.vehicule.service.VehiculeService;
 import jakarta.validation.Valid;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-@Controller
-@RequestMapping("/contrats")
+/**
+ * Le départ, le retour et la récupération sont des {@code POST} d'actions :
+ * ce sont des opérations métier avec des règles, pas la modification libre du statut.
+ */
+@RestController
+@RequestMapping("/api/v1/contrats")
 public class ContratController {
     private final ContratService contrats;
-    private final ClientService clients;
-    private final VehiculeService vehicules;
     private final HorairesAgence horaires;
 
-    public ContratController(ContratService contrats, ClientService clients,
-                             VehiculeService vehicules, HorairesAgence horaires) {
+    public ContratController(ContratService contrats, HorairesAgence horaires) {
         this.contrats = contrats;
-        this.clients = clients;
-        this.vehicules = vehicules;
         this.horaires = horaires;
     }
 
     @GetMapping
-    String page(Model model) {
-        model.addAttribute("formulaire", new NouvelleReservation(null, null, null, null));
-        return afficher(model);
+    public List<ContratOutput> lister() {
+        return contrats.lister().stream().map(this::versOutput).toList();
+    }
+
+    @GetMapping("/{id}")
+    public ContratOutput trouver(@PathVariable Long id) {
+        return versOutput(contrats.trouver(id));
     }
 
     @PostMapping
-    String reserver(@Valid @ModelAttribute("formulaire") NouvelleReservation formulaire,
-                    BindingResult erreurs, Model model, RedirectAttributes redirection) {
-        if (erreurs.hasErrors()) {
-            return afficher(model);
-        }
-        try {
-            contrats.reserver(formulaire);
-        } catch (RegleMetierException exception) {
-            erreurs.reject("contrat.reservation", exception.getMessage());
-            return afficher(model);
-        }
-        redirection.addFlashAttribute("succes", "Réservation créée.");
-        return "redirect:/contrats";
+    public ResponseEntity<ContratOutput> reserver(@Valid @RequestBody NouvelleReservation saisie) {
+        ContratOutput cree = versOutput(contrats.reserver(saisie.clientId(), saisie.vehiculeId(),
+                saisie.debut().toInstant(), saisie.fin().toInstant()));
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(cree.id()).toUri();
+        return ResponseEntity.created(location).body(cree);
     }
 
     @PostMapping("/{id}/depart")
-    String depart(@PathVariable Long id, RedirectAttributes redirection) {
-        return appliquer(() -> contrats.remettre(id), "Départ enregistré.", redirection);
+    public ContratOutput remettreLesCles(@PathVariable Long id) {
+        return versOutput(contrats.remettre(id));
     }
 
     @PostMapping("/{id}/retour")
-    String retour(@PathVariable Long id, RedirectAttributes redirection) {
-        return appliquer(() -> contrats.enregistrerRetour(id), "Retour enregistré.", redirection);
+    public ContratOutput enregistrerRetour(@PathVariable Long id) {
+        return versOutput(contrats.enregistrerRetour(id));
     }
 
     @PostMapping("/{id}/recuperation")
-    String recuperation(@PathVariable Long id, RedirectAttributes redirection) {
-        return appliquer(() -> contrats.enregistrerRecuperation(id), "Récupération enregistrée.", redirection);
+    public ContratOutput enregistrerRecuperation(@PathVariable Long id) {
+        return versOutput(contrats.enregistrerRecuperation(id));
     }
 
-    private String afficher(Model model) {
-        model.addAttribute("contrats", contrats.lister());
-        model.addAttribute("clients", clients.lister());
-        model.addAttribute("vehicules", vehicules.lister().stream()
-                .filter(vehicule -> vehicule.getEtat() != EtatVehicule.EN_PANNE)
-                .toList());
-        model.addAttribute("horaires", horaires);
-        model.addAttribute("maintenant", horaires.maintenant());
-        return "contrats";
-    }
-
-    private String appliquer(Runnable action, String succes, RedirectAttributes redirection) {
-        try {
-            action.run();
-            redirection.addFlashAttribute("succes", succes);
-        } catch (RegleMetierException exception) {
-            redirection.addFlashAttribute("erreur", exception.getMessage());
-        }
-        return "redirect:/contrats";
+    private ContratOutput versOutput(Contrat contrat) {
+        return ContratOutput.depuis(contrat, horaires);
     }
 }

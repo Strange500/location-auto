@@ -5,9 +5,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 
-import fr.ecole.location.contrat.repository.ContratRepository;
+import fr.ecole.location.commun.HorairesAgence;
+import fr.ecole.location.contrat.infrastructure.ContratsBdd;
 import fr.ecole.location.contrat.service.ContratService;
-import fr.ecole.location.contrat.service.HorairesAgence;
 import org.junit.jupiter.api.Test;
 
 import static org.mockito.Mockito.mock;
@@ -19,14 +19,14 @@ import static org.mockito.Mockito.when;
 class VerificationEcheancesTest {
     private static final Instant MAINTENANT = Instant.parse("2026-12-01T14:00:00Z");
 
-    private final ContratRepository reservations = mock(ContratRepository.class);
+    private final ContratsBdd contratsBdd = mock(ContratsBdd.class);
     private final ContratService contrats = mock(ContratService.class);
-    private final VerificationEcheances verification = new VerificationEcheances(reservations,
+    private final VerificationEcheances verification = new VerificationEcheances(contratsBdd,
             new HorairesAgence(Clock.fixed(MAINTENANT, ZoneOffset.UTC), ZoneOffset.UTC), contrats);
 
     @Test
     void delegueChaqueEcheanceAuService() {
-        when(reservations.trouverVehiculesAvecEcheance(MAINTENANT)).thenReturn(List.of(1L, 2L));
+        when(contratsBdd.trouverVehiculesAvecEcheance(MAINTENANT)).thenReturn(List.of(1L, 2L));
 
         verification.verifier();
 
@@ -37,7 +37,7 @@ class VerificationEcheancesTest {
 
     @Test
     void ignoreUneListeSansEcheance() {
-        when(reservations.trouverVehiculesAvecEcheance(MAINTENANT)).thenReturn(List.of());
+        when(contratsBdd.trouverVehiculesAvecEcheance(MAINTENANT)).thenReturn(List.of());
 
         verification.verifier();
 

@@ -1,0 +1,404 @@
+openapi: 3.0.3
+info:
+  title: Location Auto
+  version: 1.0.0
+  description: |
+    API de gestion des locations automobiles.
+    Contrat de référence (approche « contract-first ») : le front génère son client à partir de ce fichier,
+    et les contrôleurs REST doivent l'exposer à l'identique (vérifié par un test d'intégration).
+servers:
+  - url: /
+# Pas d'authentification dans le périmètre du TP (choix assumé, à mentionner à l'oral)
+security: []
+tags:
+  - name: clients
+    description: Personnes physiques qui louent les véhicules
+  - name: vehicules
+    description: Parc de véhicules et cycle de panne
+  - name: contrats
+    description: Réservations, départs, retours, retards et annulations
+
+paths:
+  /api/v1/clients:
+    get:
+      tags: [clients]
+      operationId: listerClients
+      summary: Lister les clients (tri par nom puis prénom)
+      responses:
+        '200':
+          description: Liste des clients
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClientOutput' }
+    post:
+      tags: [clients]
+      operationId: creerClient
+      summary: Créer un client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NouveauClient' }
+      responses:
+        '201':
+          description: Client créé
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientOutput' }
+        '400': { $ref: '#/components/responses/SaisieInvalide' }
+        '409': { $ref: '#/components/responses/Conflit' }
+
+  /api/v1/clients/{id}:
+    get:
+      tags: [clients]
+      operationId: trouverClient
+      summary: Lire un client
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientOutput' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+
+  /api/v1/vehicules:
+    get:
+      tags: [vehicules]
+      operationId: listerVehicules
+      summary: Lister le parc (tri par marque, modèle, immatriculation)
+      responses:
+        '200':
+          description: Liste des véhicules
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VehiculeOutput' }
+    post:
+      tags: [vehicules]
+      operationId: creerVehicule
+      summary: Ajouter un véhicule au parc (état initial DISPONIBLE)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NouveauVehicule' }
+      responses:
+        '201':
+          description: Véhicule créé
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehiculeOutput' }
+        '400': { $ref: '#/components/responses/SaisieInvalide' }
+        '409': { $ref: '#/components/responses/Conflit' }
+
+  /api/v1/vehicules/{id}:
+    get:
+      tags: [vehicules]
+      operationId: trouverVehicule
+      summary: Lire un véhicule
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Véhicule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehiculeOutput' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+
+  /api/v1/vehicules/{id}/panne:
+    post:
+      tags: [vehicules]
+      operationId: declarerPanne
+      summary: Déclarer une panne
+      description: |
+        Passe le véhicule EN_PANNE, annule ses réservations en attente et interrompt la location en cours
+        (motif PANNE). Refusé si le véhicule est déjà en panne.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Véhicule mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehiculeOutput' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { $ref: '#/components/responses/Conflit' }
+
+  /api/v1/vehicules/{id}/remise-en-service:
+    post:
+      tags: [vehicules]
+      operationId: remettreEnService
+      summary: Remettre un véhicule en service
+      description: |
+        Repasse le véhicule DISPONIBLE. Refusé s'il n'est pas en panne, ou si la récupération
+        de la location interrompue n'a pas été enregistrée.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Véhicule mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehiculeOutput' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { $ref: '#/components/responses/Conflit' }
+
+  /api/v1/contrats:
+    get:
+      tags: [contrats]
+      operationId: listerContrats
+      summary: Lister les contrats (du plus récent au plus ancien départ prévu)
+      responses:
+        '200':
+          description: Liste des contrats
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ContratOutput' }
+    post:
+      tags: [contrats]
+      operationId: reserver
+      summary: Réserver un créneau (contrat EN_ATTENTE)
+      description: |
+        Refusé si la fin ne suit pas le début (400), si le créneau commence avant la minute courante (400),
+        si le client ou le véhicule n'existe pas (404), si le véhicule est en panne, encore en location
+        pour un départ immédiat, ou si le créneau chevauche un autre contrat (409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NouvelleReservation' }
+      responses:
+        '201':
+          description: Contrat créé
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContratOutput' }
+        '400': { $ref: '#/components/responses/SaisieInvalide' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { $ref: '#/components/responses/Conflit' }
+
+  /api/v1/contrats/{id}:
+    get:
+      tags: [contrats]
+      operationId: trouverContrat
+      summary: Lire un contrat
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Contrat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContratOutput' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+
+  /api/v1/contrats/{id}/depart:
+    post:
+      tags: [contrats]
+      operationId: remettreLesCles
+      summary: Remettre les clés (EN_ATTENTE → EN_COURS)
+      description: Le créneau doit être ouvert et le véhicule disponible.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Contrat mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContratOutput' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { $ref: '#/components/responses/Conflit' }
+
+  /api/v1/contrats/{id}/retour:
+    post:
+      tags: [contrats]
+      operationId: enregistrerRetour
+      summary: Enregistrer le retour (EN_COURS ou EN_RETARD → TERMINE)
+      description: |
+        Annule aussi les réservations suivantes dont le départ a été bloqué par le retard
+        (motif RETARD_PRECEDENT).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Contrat mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContratOutput' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { $ref: '#/components/responses/Conflit' }
+
+  /api/v1/contrats/{id}/recuperation:
+    post:
+      tags: [contrats]
+      operationId: enregistrerRecuperation
+      summary: Enregistrer la récupération d'un véhicule après une panne en cours de location
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Contrat mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContratOutput' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { $ref: '#/components/responses/Conflit' }
+
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+
+  headers:
+    Location:
+      description: URL de la ressource créée
+      schema: { type: string }
+
+  responses:
+    SaisieInvalide:
+      description: Saisie invalide ou incohérente
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    Introuvable:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    Conflit:
+      description: Doublon, chevauchement ou état incompatible
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+
+  schemas:
+    EtatVehicule:
+      type: string
+      enum: [DISPONIBLE, EN_LOCATION, EN_PANNE]
+
+    StatutContrat:
+      type: string
+      enum: [EN_ATTENTE, EN_COURS, EN_RETARD, TERMINE, ANNULE]
+
+    NouveauClient:
+      type: object
+      required: [nom, prenom, dateNaissance, numeroPermis, adresse]
+      properties:
+        nom: { type: string, maxLength: 100, example: Moreau }
+        prenom: { type: string, maxLength: 100, example: Camille }
+        dateNaissance: { type: string, format: date, example: '1990-03-05' }
+        numeroPermis: { type: string, maxLength: 40, example: PERMIS-01 }
+        adresse: { type: string, maxLength: 250, example: '2 rue Fictive, Lyon' }
+
+    ClientOutput:
+      type: object
+      required: [id, nom, prenom, dateNaissance, numeroPermis, adresse]
+      properties:
+        id: { type: integer, format: int64 }
+        nom: { type: string }
+        prenom: { type: string }
+        dateNaissance: { type: string, format: date }
+        numeroPermis: { type: string }
+        adresse: { type: string }
+
+    NouveauVehicule:
+      type: object
+      required: [marque, modele, motorisation, couleur, immatriculation, dateAcquisition]
+      properties:
+        marque: { type: string, maxLength: 80, example: Renault }
+        modele: { type: string, maxLength: 80, example: Clio }
+        motorisation: { type: string, maxLength: 80, example: Hybride }
+        couleur: { type: string, maxLength: 60, example: Bleu }
+        immatriculation: { type: string, maxLength: 24, example: AB-123-CD }
+        dateAcquisition: { type: string, format: date, example: '2024-06-03' }
+
+    VehiculeOutput:
+      type: object
+      required: [id, marque, modele, motorisation, couleur, immatriculation, dateAcquisition, etat]
+      properties:
+        id: { type: integer, format: int64 }
+        marque: { type: string }
+        modele: { type: string }
+        motorisation: { type: string }
+        couleur: { type: string }
+        immatriculation: { type: string }
+        dateAcquisition: { type: string, format: date }
+        etat: { $ref: '#/components/schemas/EtatVehicule' }
+
+    NouvelleReservation:
+      type: object
+      required: [clientId, vehiculeId, debut, fin]
+      properties:
+        clientId: { type: integer, format: int64 }
+        vehiculeId: { type: integer, format: int64 }
+        debut:
+          type: string
+          format: date-time
+          description: Date et heure avec décalage (ISO 8601), ex. 2026-12-01T14:00:00+01:00
+        fin:
+          type: string
+          format: date-time
+          description: Borne exclue. Doit être postérieure au début.
+
+    ClientResume:
+      type: object
+      required: [id, nomComplet]
+      properties:
+        id: { type: integer, format: int64 }
+        nomComplet: { type: string, example: Camille Moreau }
+
+    VehiculeResume:
+      type: object
+      required: [id, designation, immatriculation, etat]
+      properties:
+        id: { type: integer, format: int64 }
+        designation: { type: string, example: Renault Clio }
+        immatriculation: { type: string }
+        etat: { $ref: '#/components/schemas/EtatVehicule' }
+
+    ContratOutput:
+      type: object
+      required: [id, client, vehicule, debutPrevu, finPrevue, statut]
+      description: Les dates sont exprimées dans le fuseau de l'agence (Europe/Paris par défaut).
+      properties:
+        id: { type: integer, format: int64 }
+        client: { $ref: '#/components/schemas/ClientResume' }
+        vehicule: { $ref: '#/components/schemas/VehiculeResume' }
+        debutPrevu: { type: string, format: date-time }
+        finPrevue: { type: string, format: date-time }
+        departReel: { type: string, format: date-time, nullable: true }
+        retourReel: { type: string, format: date-time, nullable: true }
+        annuleLe: { type: string, format: date-time, nullable: true }
+        motifAnnulation:
+          type: string
+          enum: [PANNE, RETARD_PRECEDENT]
+          nullable: true
+        statut: { $ref: '#/components/schemas/StatutContrat' }
+
+    Erreur:
+      type: object
+      required: [statut, message]
+      properties:
+        statut: { type: integer, example: 409 }
+        message: { type: string, example: Ce créneau chevauche déjà un contrat de ce véhicule. }
+        champs:
+          type: object
+          description: Erreurs par champ (400 sur une saisie invalide uniquement)
+          additionalProperties: { type: string }

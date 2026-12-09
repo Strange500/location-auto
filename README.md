@@ -1,41 +1,93 @@
 # Location Auto
 
-Application de gestion des locations automobiles réalisée dans le cadre du TP. Un agent enregistre les clients et les véhicules, réserve un créneau, remet les clés et enregistre le retour. L’application suit également les retards, les pannes et leurs conséquences sur les contrats suivants.
+Application de gestion des locations automobiles réalisée dans le cadre du TP. Un agent enregistre les clients et les véhicules, réserve un créneau, remet les clés et enregistre le retour. L’application suit aussi les retards, les pannes et leurs conséquences sur les contrats suivants.
+
+Le projet est composé d’une **API REST Spring Boot** et d’un **front web séparé** qui ne communique qu’avec cette API. Les deux sont livrés par la même application : le front est compilé en un seul fichier servi comme page d’accueil.
 
 ## Architecture
 
-Le projet adopte une **architecture en couches dans une application Spring Boot unique**, organisée par fonctionnalité autour des packages `client`, `vehicule` et `contrat`. Les contrôleurs Spring MVC traitent les requêtes et rendent les pages Thymeleaf. Les services appliquent les règles métier. Les repositories Spring Data JPA accèdent aux données avec Hibernate et PostgreSQL.
+### Vue d’ensemble
 
-Ce choix donne aux parcours interactifs et aux tâches automatiques un accès aux mêmes règles de location. Il permet de définir les transactions au niveau des opérations métier, par exemple pour déclarer une panne et annuler tous les contrats concernés dans une seule transaction. Une architecture hexagonale aurait isolé la persistance derrière des ports propres à l’application. Pour ce TP, le périmètre est centré sur une interface web et une base relationnelle. L’accès direct aux repositories Spring Data réduit le nombre d’interfaces et de conversions à maintenir, et les tests d’intégration exercent les transactions sur PostgreSQL.
+Architecture **en couches**, organisée **par fonctionnalité** (`client`, `vehicule`, `contrat`). Chaque fonctionnalité contient les mêmes couches, et les dépendances vont toujours de l’interface vers l’infrastructure, en passant par le métier.
 
 ```mermaid
 flowchart LR
-    Agent["Agent de location"] --> Web["Spring MVC · Contrôleurs et pages Thymeleaf"]
-    Web --> Services["Services métier"]
-    Planification["Spring Scheduling · Vérification des échéances"] --> Services
-    Services --> Repos["Spring Data JPA · Repositories"]
-    Repos --> Base[("PostgreSQL")]
-    Flyway["Flyway · Migrations SQL"] --> Base
+    Agent["Agent de location"] --> Front["Front web · React (front/)"]
+    Front -->|"JSON · /api/v1"| Web["Interface REST · contrôleurs + DTO"]
+    Web --> Metier["Métier · services, décorateurs, modèle"]
+    Planif["Tâche planifiée · échéances"] --> Metier
+    Metier --> Infra["Infrastructure · BDD services, mappers, entités JPA"]
+    Infra --> Base[("PostgreSQL")]
+    Flyway["Flyway · migrations"] --> Base
+    Contrat["openapi.yaml · contrat de l’API"] -.->|"génère le client"| Front
+    Contrat -.->|"vérifié par un test"| Web
 ```
 
-| Choix technique | Justification dans le projet |
+| Couche | Package | Rôle |
+| --- | --- | --- |
+| Interface | `*.web`, `*.dto`, `commun.web` | Contrôleurs REST, DTO d’entrée (validés) et de sortie, traduction des exceptions en codes HTTP |
+| Métier | `*.service`, `*.model`, `contrat.listener`, `contrat.scheduling` | Règles du sujet, transitions du contrat, verrous et transactions. **Aucune dépendance à JPA** |
+| Infrastructure | `*.infrastructure` | Entités JPA, repositories Spring Data, mappers entité ↔ métier, services d’accès BDD (`ClientsBdd`, `VehiculesBdd`, `ContratsBdd`) |
+| Commun | `commun`, `commun.exception`, `config`, `demo` | Exceptions métier, horloge et fuseau de l’agence, configuration, données de démonstration |
+
+### Patterns et principes
+
+| Pattern / principe | Où | Pourquoi |
+| --- | --- | --- |
+| **Décorateur** | `ClientServiceValidant`, `VehiculeServiceValidant` | Ajoute les règles d’unicité autour du service de base sans le modifier (ouvert/fermé). Composition derrière une interface, et non héritage |
+| **Observer** (événements Spring) | `VehiculeEnPanneEvent` → `AnnulationSurPanneListener` | Le véhicule n’a pas besoin de connaître les contrats. Écouteur **synchrone** : panne et annulations sont dans la même transaction |
+| **Inversion de dépendance** | `RecuperationsEnAttente` (déclarée dans `vehicule`, implémentée dans `contrat`) | Supprime le cycle `vehicule` ↔ `contrat` : toutes les dépendances vont de `contrat` vers `vehicule` |
+| **Mapper** | `ClientMapper`, `VehiculeMapper`, `ContratMapper` | Le modèle métier reste indépendant de JPA, donc testable sans base |
+| **DTO** | `NouveauClient`, `ContratOutput`… | L’API n’expose jamais d’entité ni d’objet métier |
+| **Repository** | Spring Data JPA | Accès aux données standard, verrou `PESSIMISTIC_WRITE` sur le véhicule |
+| **Contract-first** | `openapi.yaml` | Le contrat est écrit avant le code : le front en génère son client, un test vérifie que les contrôleurs l’exposent à l’identique |
+
+### Choix techniques et justification
+
+| Choix | Justification |
 | --- | --- |
-| Java 21, Spring Boot 4 et Maven Wrapper | Le framework configure le serveur web, l’accès aux données et les composants Spring. Le Wrapper fournit une version commune de Maven pour l’équipe. |
-| Spring MVC, Thymeleaf et Bean Validation | Le rendu côté serveur couvre les trois écrans avec le même projet Java. Les formulaires appliquent les contraintes de saisie et affichent les erreurs au point où l’agent peut les corriger. |
-| Spring Data JPA et PostgreSQL | Les repositories fournissent les accès courants et la requête de chevauchement. PostgreSQL garantit les unicités, l’intégrité des références et la cohérence des dates. |
-| Flyway et validation du schéma par Hibernate | Les migrations SQL versionnent la structure de la base. Au démarrage, Hibernate vérifie la compatibilité des mappings avec le schéma. |
-| Spring Scheduling et `Clock` injectée | Toutes les dix secondes par défaut, une tâche sélectionne les véhicules concernés par une échéance. Le service vérifie de nouveau leur situation sous verrou avant d’appliquer la transition. Les tests pilotent l’horloge pour reproduire les cas de retard avec des horaires précis. |
+| Une seule application Spring Boot (Java 21, Spring Boot 4) | Le périmètre (trois notions, une base) ne justifie ni microservices ni broker. Une transaction couvre une opération métier complète |
+| API REST sous `/api/v1` | Le sujet demande un back. Les actions métier (départ, retour, panne…) sont des `POST` d’actions et non un `PATCH` du statut, car elles appliquent des règles |
+| PostgreSQL + Flyway | Les contraintes SQL (unicités, clés étrangères, cohérence des dates, index unique partiel des contrats actifs) servent de filet de sécurité derrière les règles métier |
+| Modèle métier séparé des entités | Métier testable unitairement sans base. Contrepartie assumée : chaque opération enregistre explicitement ses changements (plus d’enregistrement automatique par Hibernate) |
+| `Clock` injectée | Les tests pilotent l’heure pour reproduire les retards à la seconde près |
+| Front React compilé en un seul fichier | Même origine que l’API : pas de CORS ni de deuxième serveur au lancement. npm n’est nécessaire que pour **reconstruire** le front |
+| Pas d’authentification | Hors périmètre du TP, déclaré explicitement dans le contrat (`security: []`) |
 
-### Organisation des packages
+## API
 
-La classe `LocationAutoApplication` se trouve à la racine `fr.ecole.location`. Spring Boot y démarre la détection des composants et des entités. Les fonctionnalités partagent la même structure de sous-packages. [Organisation du code Spring Boot](https://docs.spring.io/spring-boot/reference/using/structuring-your-code.html)
+Le contrat complet (routes, schémas, codes d’erreur) est dans [openapi.yaml](openapi.yaml).
 
-| Package | Responsabilité |
+| Ressource | Route | Verbe | Réponse |
+| --- | --- | --- | --- |
+| Clients | `/api/v1/clients` | `GET` / `POST` | 200 / 201 + `Location` |
+| | `/api/v1/clients/{id}` | `GET` | 200 ou 404 |
+| Véhicules | `/api/v1/vehicules` | `GET` / `POST` | 200 / 201 + `Location` |
+| | `/api/v1/vehicules/{id}` | `GET` | 200 ou 404 |
+| | `/api/v1/vehicules/{id}/panne` | `POST` | 200, véhicule mis à jour |
+| | `/api/v1/vehicules/{id}/remise-en-service` | `POST` | 200, véhicule mis à jour |
+| Contrats | `/api/v1/contrats` | `GET` / `POST` | 200 / 201 + `Location` |
+| | `/api/v1/contrats/{id}` | `GET` | 200 ou 404 |
+| | `/api/v1/contrats/{id}/depart` | `POST` | 200, contrat mis à jour |
+| | `/api/v1/contrats/{id}/retour` | `POST` | 200, contrat mis à jour |
+| | `/api/v1/contrats/{id}/recuperation` | `POST` | 200, contrat mis à jour |
+
+- **Dates** : en entrée, avec décalage (`2026-12-01T14:00:00+01:00`), ce qui supprime toute ambiguïté au changement d’heure. En sortie, exprimées dans le fuseau de l’agence (`Europe/Paris` par défaut).
+- **Erreurs** : toujours `{ "statut", "message", "champs" }`. `champs` n’apparaît que pour une saisie invalide.
+
+| Code | Cas |
 | --- | --- |
-| `client`, `vehicule`, `contrat` | Trois fonctionnalités. Chacune contient `web` pour les contrôleurs MVC, `dto` pour les données saisies, `service` pour les opérations métier, `model` pour les entités et `repository` pour l’accès aux données. |
-| `contrat.scheduling` | Tâche qui sélectionne les échéances et délègue leur traitement au service des contrats. |
-| `config` | Configuration de l’horloge, du fuseau de l’agence et de la planification. |
-| `commun`, `web`, `demo` | Exception métier partagée, route d’accueil et chargement des données fictives. |
+| 400 | Saisie invalide (champ manquant, format), fin avant le début, créneau déjà passé |
+| 404 | Client, véhicule ou contrat introuvable |
+| 409 | Doublon (identité, permis, immatriculation), chevauchement, véhicule en panne ou encore loué, transition interdite |
+
+## Front
+
+Sources dans [front/](front) : React, TypeScript, Tailwind et shadcn/ui. Trois écrans : **Contrats** (réservation, remise des clés, retour, récupération), **Véhicules** (ajout, panne avec confirmation, remise en service) et **Clients** (ajout).
+
+- Le client HTTP est **généré** depuis le contrat (`openapi-typescript` + `openapi-fetch`). Aucun type d’API n’est écrit à la main : si le contrat change, la compilation signale les écarts.
+- Le front propose l’action correspondant au statut, mais **l’API reste seule juge** : un refus est affiché avec le message renvoyé.
+- Le planning se recharge toutes les 20 secondes, seulement quand l’onglet est visible.
 
 ## Modèle de données
 
@@ -80,15 +132,17 @@ erDiagram
     }
 ```
 
-Le schéma impose aussi l’unicité du trio **nom, prénom et date de naissance**, avec comparaison insensible à la casse pour les noms. Le permis et l’immatriculation sont normalisés en majuscules à la saisie. Les horaires de location sont stockés sous forme d’instants et affichés dans le fuseau de l’agence, `Europe/Paris` par défaut. [Migration Flyway](src/main/resources/db/migration/V1__schema_initial.sql)
+Le schéma impose aussi l’unicité du trio **nom, prénom et date de naissance**, avec comparaison insensible à la casse. Le permis et l’immatriculation sont normalisés en majuscules par le modèle métier. [Migration Flyway](src/main/resources/db/migration/V1__schema_initial.sql)
 
 ## Règles de location
 
+### Unicité
+
+Les décorateurs vérifient les doublons **sur les valeurs normalisées** et renvoient un message précis (identité, permis ou immatriculation). Les contraintes SQL restent en place : si deux créations simultanées passent la vérification, la base tranche et l’API renvoie 409.
+
 ### Disponibilité et concurrence
 
-Le planning utilise des créneaux à borne de fin exclue. Un contrat qui se termine à 14 h et un contrat qui commence à 14 h peuvent donc coexister. La remise des clés exige que le véhicule soit disponible et que le créneau du contrat soit ouvert.
-
-La disponibilité du planning est vérifiée dans `ContratService.reserver`. Le service prend un **verrou d’écriture sur le véhicule** (`PESSIMISTIC_WRITE`), vérifie ses réservations et enregistre la demande dans la même transaction. Une seconde demande concurrente pour ce véhicule attend la fin de la première transaction avant de vérifier le planning. La base protège également l’unicité d’un contrat actif par véhicule avec un index partiel sur les contrats `EN_COURS` et `EN_RETARD`. [Service de location](src/main/java/fr/ecole/location/contrat/service/ContratService.java) · [Verrou du véhicule](src/main/java/fr/ecole/location/vehicule/repository/VehiculeRepository.java)
+Le planning utilise des créneaux à borne de fin exclue : un contrat qui se termine à 14 h et un contrat qui commence à 14 h peuvent coexister. Toute opération qui touche la disponibilité d’un véhicule (réservation, départ, retour, panne, remise en service, échéances) prend d’abord un **verrou d’écriture sur le véhicule**, puis vérifie les règles dans la même transaction. Une seconde demande concurrente attend la fin de la première. [Service des contrats](src/main/java/fr/ecole/location/contrat/service/ContratService.java)
 
 ### Cycle du contrat
 
@@ -110,27 +164,30 @@ stateDiagram-v2
     RETARD --> ANNULE : panne
 ```
 
-- **Retard.** Une location active passe en retard lorsque le véhicule manque à l’échéance. Le contrat suivant est annulé si le véhicule est toujours absent à l’heure prévue de ce départ. Un retour tardif effectué avant cet horaire conserve la réservation. Le service de retour vérifie également les départs bloqués entre deux exécutions de la tâche planifiée.
-- **Panne.** Le véhicule passe à `EN_PANNE` et tous ses contrats en attente sont annulés. L’équipe a étendu la règle du sujet à la location déjà active, qui est interrompue avec le motif `PANNE`. Le système conserve l’heure d’arrêt et permet de saisir séparément l’heure de récupération. Un agent confirme ensuite la remise en service. Les contrats annulés restent dans l’historique.
+L’objet métier `Contrat` refuse lui-même les transitions absentes de ce diagramme (409). [Modèle Contrat](src/main/java/fr/ecole/location/contrat/model/Contrat.java)
+
+- **Retard.** Une location active passe en retard quand le véhicule manque à l’échéance. Le contrat suivant est annulé si le véhicule est toujours absent à l’heure prévue de ce départ. Un retour tardif effectué avant cet horaire conserve la réservation. Le retour traite aussi les départs bloqués entre deux passages de la tâche planifiée.
+- **Panne.** Le véhicule passe à `EN_PANNE` et publie un événement. L’écouteur des contrats annule les réservations en attente (règle du sujet) et interrompt la location en cours avec le motif `PANNE` (ajout de l’équipe). L’agent enregistre ensuite la récupération du véhicule, puis confirme la remise en service, refusée tant que la récupération n’est pas faite. Les contrats annulés restent dans l’historique.
 
 ## Couverture du sujet du TP
 
-| Exigence initiale | Mise en œuvre et vérification |
-| --- | --- |
-| Gérer les clients avec nom, prénom, date de naissance, numéro de permis et adresse | L’entité `Client` et le formulaire `NouveauClient` couvrent les cinq champs. Le test MVC vérifie l’accès à l’écran et les tests d’intégrité contrôlent les doublons. |
-| Gérer le parc avec marque, modèle, motorisation, couleur, immatriculation, date d’acquisition et état | L’entité `Vehicule` conserve les données demandées. Le parc affiche les états `DISPONIBLE`, `EN_LOCATION` et `EN_PANNE`. |
-| Relier client et véhicule dans un contrat identifié, daté et doté d’un état | Les clés étrangères sont obligatoires. Le formulaire de réservation alimente les horaires prévus et le service gère les cinq statuts du sujet. Le test MVC suit un contrat de la réservation au retour. |
-| Garantir l’unicité de l’identité client, du permis et de l’immatriculation | Les trois contraintes sont appliquées par PostgreSQL. Un test essaie chacun des trois doublons. |
-| Autoriser plusieurs véhicules pour le même client et un seul contrat de location à la fois pour un véhicule | Les tests couvrent les réservations simultanées d’un client sur deux véhicules, les créneaux contigus, le refus d’un chevauchement et deux demandes concurrentes sur le même véhicule. |
-| Empêcher la location d’un véhicule en panne | Le service refuse sa réservation et la remise des clés exige un véhicule disponible. Le test de panne vérifie le refus d’une nouvelle réservation. |
-| Annuler les contrats en attente lors d’une panne | La transaction de panne annule les réservations en attente et interrompt la location active. Un test vérifie l’annulation de plusieurs contrats, la récupération et la remise en service. |
-| Signaler les retards et annuler la réservation suivante si son départ est bloqué | Les tests avec horloge contrôlée vérifient le passage en retard, la conservation d’un départ encore possible et l’annulation d’un départ bloqué, y compris si le retour intervient avant le prochain passage de la tâche. |
-
-La suite [LocationAutoIntegrationTest](src/test/java/fr/ecole/location/LocationAutoIntegrationTest.java) exerce Spring MVC et un PostgreSQL isolé dans Testcontainers. [DonneesDemoIntegrationTest](src/test/java/fr/ecole/location/demo/DonneesDemoIntegrationTest.java) vérifie le chargement du profil `demo` et la conservation des données lors d’un nouveau chargement. Les tests unitaires couvrent les validations du service de location, les conversions horaires et la délégation des échéances.
+| Exigence | Mise en œuvre | Test unitaire | Test d’intégration |
+| --- | --- | --- | --- |
+| Clients, véhicules, contrats et leurs attributs | Modèle métier, entités, migration Flyway | `ClientMapperTest`, `VehiculeMapperTest`, `ContratMapperTest` | `creeEtClotureUnContratParLApi` |
+| Client unique (nom, prénom, naissance) | `ClientServiceValidant` + index SQL | `ClientServiceValidantTest.refuseUnClientDejaExistant` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
+| Permis unique | `ClientServiceValidant` + contrainte SQL | `ClientServiceValidantTest.refuseUnPermisDejaUtilise` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
+| Véhicule unique (immatriculation) | `VehiculeServiceValidant` + contrainte SQL | `VehiculeServiceValidantTest.refuseUneImmatriculationExistante` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
+| Un client peut louer plusieurs véhicules, un véhicule un seul client par période | Vérification du chevauchement sous verrou | `ContratServiceTest.refuseUnCreneauQuiChevaucheUnContrat` | `autoriseLesCreneauxContigusEtPlusieursVehiculesPourUnClient`, `arbitreDeuxReservationsConcurrentesSurLeMemeCreneau` |
+| Véhicule en panne non louable | Refus dans `ContratService.reserver` | `ContratServiceTest.refuseLaReservationDunVehiculeEnPanne` | `interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne` |
+| Panne → contrats en attente annulés | Événement + `AnnulationSurPanneListener` | `AnnulationSurPanneListenerTest`, `VehiculeServiceImplTest.declarerPannePasseEnPanneEtPublieLEvenement` | `interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne` |
+| Retard si le véhicule n’est pas rendu à l’échéance | `ContratService.actualiserEcheances` + tâche planifiée | `ContratServiceTest.passeEnRetardApresLEcheance` | `conserveLaReservationSuivanteSiLeVehiculeEstRenduAvantSonDepart` |
+| Contrat suivant annulé si le retard bloque son départ | `ContratService.traiterRetard` | `ContratServiceTest.annuleLaReservationSuivanteBloqueeParLeRetard` | `annuleSeulementLesDepartsDejaBloquesParLeRetard`, `leRetourTraiteAussiLesDepartsManquesEntreDeuxVerifications` |
+| Cohérence des transitions | Garde-fous de `Contrat` | `ContratTest` | `creeEtClotureUnContratParLApi` (second retour refusé) |
+| API conforme au contrat | Contrôleurs REST + `GestionErreurs` | `ClientControllerTest`, `VehiculeControllerTest`, `ContratControllerTest`, `GestionErreursTest`, `ContratOpenApiTest` | Appels REST dans `LocationAutoIntegrationTest` |
 
 ## Démarrage et démonstration
 
-La procédure locale requiert **un JDK 21, Docker et Docker Compose**. Depuis la racine du projet, en Bash ou Zsh, choisissez un mot de passe local et lancez PostgreSQL puis l’application.
+La procédure locale requiert **un JDK 21, Docker et Docker Compose**. Depuis la racine du projet, en Bash ou Zsh :
 
 ```sh
 export DB_PASSWORD='choisir-un-mot-de-passe-local'
@@ -138,15 +195,27 @@ docker compose up -d --wait
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ```
 
-Ouvrez [Location Auto sur le port local 3000](http://localhost:3000). Sous Windows, définissez la variable avec `$env:DB_PASSWORD = 'choisir-un-mot-de-passe-local'` dans PowerShell et lancez `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"`. Le lancement standard avec `./mvnw spring-boot:run` convient pour travailler sur une base sans jeu de démonstration.
+Ouvrez [Location Auto sur le port local 3000](http://localhost:3000). Sous Windows, définissez la variable avec `$env:DB_PASSWORD = 'choisir-un-mot-de-passe-local'` dans PowerShell et lancez `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"`.
 
-Le profil `demo` ajoute trois clients, quatre véhicules et six contrats au premier chargement. Les dates sont calculées à ce moment et les redémarrages conservent les actions déjà réalisées. Utilisez une base de développement dédiée pour repartir avec des échéances neuves.
+Le profil `demo` ajoute trois clients, quatre véhicules et six contrats au premier chargement. Les dates sont calculées à ce moment, et les redémarrages conservent les actions déjà réalisées. Utilisez une base de développement dédiée pour repartir avec des échéances neuves.
 
-1. **Réservation et retour.** Remettez les clés pour la Renault Clio `DEMO-001` et enregistrez son retour dans **Contrats**.
-2. **Retard.** Au premier chargement, le retour de la Peugeot `DEMO-002` est prévu après cinq minutes et son départ suivant après dix minutes. Laissez passer les échéances, puis rechargez le planning pour voir le retard et l’annulation. Le contrat de la Toyota `DEMO-003` est déjà en retard.
-3. **Panne.** Sur un véhicule avec une location active et une réservation en attente, déclarez une panne depuis **Véhicules**. Vérifiez les annulations dans **Contrats**, enregistrez la récupération, puis confirmez la remise en service.
+1. **Réservation et retour.** Dans **Contrats**, remettez les clés pour la Renault Clio `DEMO-001`, puis enregistrez son retour.
+2. **Retard.** Au premier chargement, le retour de la Peugeot `DEMO-002` est prévu après cinq minutes et son départ suivant après dix minutes. Laissez passer les échéances : le planning se recharge seul et montre le retard, puis l’annulation. Le contrat de la Toyota `DEMO-003` est déjà en retard.
+3. **Panne.** Dans **Véhicules**, déclarez une panne sur un véhicule avec une location active et une réservation en attente. Vérifiez les annulations dans **Contrats**, enregistrez la récupération, puis remettez le véhicule en service.
 
-### Configuration et tests
+### Reconstruire le front
+
+Le front publié est déjà dans `src/main/resources/static/index.html`. Après une modification dans `front/` (Node 18+ et pnpm requis) :
+
+```sh
+cd front
+pnpm install
+pnpm run publier   # régénère le client depuis openapi.yaml, vérifie les types, compile et installe le fichier
+```
+
+En développement, `pnpm dev` lance le front avec rechargement à chaud et redirige `/api` vers le back sur le port 3000.
+
+### Configuration
 
 | Variable | Valeur par défaut |
 | --- | --- |
@@ -156,14 +225,21 @@ Le profil `demo` ajoute trois clients, quatre véhicules et six contrats au prem
 | `DB_PORT` | `5432` pour le port hôte publié par Compose |
 | `PORT` | `3000` pour l’application |
 | `LOCATION_ZONE` | `Europe/Paris` |
-| `LOCATION_INTERVALLE` | `10s` entre deux vérifications |
+| `LOCATION_INTERVALLE` | `10s` entre deux vérifications des échéances |
 
-Depuis la racine du projet, Compose et Spring Boot peuvent lire les variables dans `.env`. Utilisez des lignes simples `NOM=valeur`, sans guillemets. Si le port 5432 est occupé, définissez par exemple `DB_PORT=5433`. L’URL JDBC par défaut suit ce port. Si vous avez défini `DB_URL`, vérifiez qu’elle pointe vers la bonne instance. Pour arrêter PostgreSQL, utilisez `docker compose down`.
+Si `DB_PORT` change, alignez le port dans `DB_URL`. Pour arrêter PostgreSQL, utilisez `docker compose down`.
 
-Avec Docker actif, lancez la suite d’intégration.
+## Tests
 
 ```sh
-./mvnw verify
+./mvnw test -Dtest='*,!**/*IntegrationTest'   # tests unitaires, sans Docker
+./mvnw verify                                   # toute la suite, avec PostgreSQL via Testcontainers (Docker requis)
 ```
 
-Le rapport JaCoCo est généré dans `target/site/jacoco/index.html`. Pour exécuter uniquement les tests unitaires, utilisez `./mvnw test -Dtest='*,!**/*IntegrationTest'`.
+| Type | Classes |
+| --- | --- |
+| Unitaires · métier | `ContratTest`, `ContratServiceTest`, `ClientServiceImplTest`, `ClientServiceValidantTest`, `VehiculeServiceImplTest`, `VehiculeServiceValidantTest`, `AnnulationSurPanneListenerTest`, `RecuperationsEnAttenteContratsTest`, `HorairesAgenceTest`, `VerificationEcheancesTest` |
+| Unitaires · infrastructure | `ClientMapperTest`, `VehiculeMapperTest`, `ContratMapperTest` |
+| Unitaires · interface REST | `ClientControllerTest`, `VehiculeControllerTest`, `ContratControllerTest`, `GestionErreursTest`, `ContratOpenApiTest` |
+| Intégration (Docker) | `LocationAutoIntegrationTest`, `DonneesDemoIntegrationTest` |
+| Front | `pnpm run publier` compile le front contre le client généré depuis le contrat |

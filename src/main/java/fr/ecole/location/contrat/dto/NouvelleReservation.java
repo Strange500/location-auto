@@ -1,13 +1,16 @@
 package fr.ecole.location.contrat.dto;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 import jakarta.validation.constraints.NotNull;
-import org.springframework.format.annotation.DateTimeFormat;
 
+/**
+ * Corps de {@code POST /api/v1/contrats}. Les dates portent leur décalage horaire
+ * (ex. {@code 2026-12-01T14:00:00+01:00}) : aucune ambiguïté au changement d'heure.
+ */
 public record NouvelleReservation(
         @NotNull Long clientId,
         @NotNull Long vehiculeId,
-        @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime debut,
-        @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fin) {
+        @NotNull OffsetDateTime debut,
+        @NotNull OffsetDateTime fin) {
 }

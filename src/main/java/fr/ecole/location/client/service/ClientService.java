@@ -2,25 +2,17 @@ package fr.ecole.location.client.service;
 
 import java.util.List;
 
-import fr.ecole.location.client.dto.NouveauClient;
 import fr.ecole.location.client.model.Client;
-import fr.ecole.location.client.repository.ClientRepository;
-import org.springframework.stereotype.Service;
 
-@Service
-public class ClientService {
-    private final ClientRepository clients;
+/**
+ * Opérations métier sur les clients. Deux implémentations :
+ * {@link ClientServiceImpl} (enregistrement) et {@link ClientServiceValidant},
+ * le décorateur qui vérifie l'unicité avant de déléguer.
+ */
+public interface ClientService {
+    List<Client> lister();
 
-    public ClientService(ClientRepository clients) {
-        this.clients = clients;
-    }
+    Client trouver(Long id);
 
-    public List<Client> lister() {
-        return clients.findAllByOrderByNomAscPrenomAsc();
-    }
-
-    public void creer(NouveauClient formulaire) {
-        clients.save(new Client(formulaire.nom(), formulaire.prenom(), formulaire.dateNaissance(),
-                formulaire.numeroPermis(), formulaire.adresse()));
-    }
+    Client creer(Client nouveau);
 }

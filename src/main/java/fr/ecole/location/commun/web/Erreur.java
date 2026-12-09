@@ -1,0 +1,18 @@
+package fr.ecole.location.commun.web;
+
+import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+/**
+ * Corps de toutes les réponses d'erreur de l'API (schéma {@code Erreur} de openapi.yaml).
+ *
+ * @param statut  code HTTP
+ * @param message message lisible par l'agent
+ * @param champs  erreurs par champ, présent seulement pour une saisie invalide
+ */
+public record Erreur(
+        int statut,
+        String message,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, String> champs) {
+}

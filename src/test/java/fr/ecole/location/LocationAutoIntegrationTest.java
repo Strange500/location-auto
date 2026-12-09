@@ -3,7 +3,6 @@ package fr.ecole.location;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -11,22 +10,20 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
-import fr.ecole.location.client.dto.NouveauClient;
+import fr.ecole.location.client.model.Client;
 import fr.ecole.location.client.service.ClientService;
-import fr.ecole.location.commun.RegleMetierException;
-import fr.ecole.location.contrat.dto.NouvelleReservation;
+import fr.ecole.location.client.service.ClientServiceValidant;
+import fr.ecole.location.commun.exception.ConflitException;
+import fr.ecole.location.contrat.infrastructure.ContratsBdd;
 import fr.ecole.location.contrat.model.Contrat;
 import fr.ecole.location.contrat.model.MotifAnnulation;
-import fr.ecole.location.contrat.repository.ContratRepository;
 import fr.ecole.location.contrat.service.ContratService;
-import fr.ecole.location.vehicule.dto.NouveauVehicule;
 import fr.ecole.location.vehicule.model.EtatVehicule;
 import fr.ecole.location.vehicule.model.Vehicule;
 import fr.ecole.location.vehicule.service.VehiculeService;
+import fr.ecole.location.vehicule.service.VehiculeServiceValidant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -35,7 +32,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -48,15 +45,15 @@ import static fr.ecole.location.contrat.model.StatutContrat.TERMINE;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Suite d'intégration sur un vrai PostgreSQL (Testcontainers) : transactions, verrous,
+ * contraintes SQL, événement de panne et API REST de bout en bout.
+ */
 @SpringBootTest(properties = {"location.zone=UTC", "location.planification=false", "spring.datasource.password=test"})
 @AutoConfigureMockMvc
 @Import(LocationAutoIntegrationTest.Dependances.class)
@@ -69,7 +66,7 @@ class LocationAutoIntegrationTest {
     @Autowired private ClientService clients;
     @Autowired private VehiculeService vehicules;
     @Autowired private ContratService contrats;
-    @Autowired private ContratRepository reservations;
+    @Autowired private ContratsBdd contratsBdd;
     @Autowired private MockMvc mvc;
     @Autowired private HorlogeTest horloge;
 
@@ -80,74 +77,73 @@ class LocationAutoIntegrationTest {
     void preparer() {
         jdbc.execute("TRUNCATE contrat, vehicule, client RESTART IDENTITY");
         horloge.placer(DEBUT);
-        clients.creer(new NouveauClient("Moreau", "Camille", NAISSANCE, "PERMIS-01", "Lyon"));
-        vehicules.creer(nouveauVehicule("AB-123-CD"));
-        client = clients.lister().getFirst().getId();
-        vehicule = vehicules.lister().getFirst().getId();
+        client = clients.creer(Client.nouveau("Moreau", "Camille", NAISSANCE, "PERMIS-01", "Lyon")).getId();
+        vehicule = vehicules.creer(nouveauVehicule("AB-123-CD")).getId();
     }
 
     @Test
-    void creeEtClotureUnContratDepuisLesFormulaires() throws Exception {
-        mvc.perform(get("/"))
-                .andExpect(redirectedUrl("/contrats"));
-        mvc.perform(get("/clients"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Camille Moreau")));
-        mvc.perform(get("/vehicules"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("AB-123-CD")));
-        mvc.perform(get("/contrats"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Nouvelle réservation")));
+    void leContexteInjecteLesDecorateurs() {
+        assertThat(clients).isInstanceOf(ClientServiceValidant.class);
+        assertThat(vehicules).isInstanceOf(VehiculeServiceValidant.class);
+    }
 
-        mvc.perform(post("/contrats")
-                        .param("clientId", client.toString())
-                        .param("vehiculeId", vehicule.toString())
-                        .param("debut", "2026-12-01T13:00")
-                        .param("fin", "2026-12-01T13:00"))
+    @Test
+    void creeEtClotureUnContratParLApi() throws Exception {
+        mvc.perform(get("/api/v1/clients"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("La fin doit être postérieure au début.")));
+                .andExpect(jsonPath("$[0].prenom").value("Camille"));
+        mvc.perform(get("/api/v1/vehicules"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].immatriculation").value("AB-123-CD"));
 
-        mvc.perform(post("/contrats")
-                        .param("clientId", client.toString())
-                        .param("vehiculeId", vehicule.toString())
-                        .param("debut", "2026-12-01T13:00")
-                        .param("fin", "2026-12-01T14:00"))
-                .andExpect(redirectedUrl("/contrats"));
+        mvc.perform(post("/api/v1/contrats").contentType(MediaType.APPLICATION_JSON)
+                        .content(reservation("2026-12-01T13:00:00Z", "2026-12-01T13:00:00Z")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("La fin doit être postérieure au début."));
+
+        mvc.perform(post("/api/v1/contrats").contentType(MediaType.APPLICATION_JSON)
+                        .content(reservation("2026-12-01T14:00:00+01:00", "2026-12-01T15:00:00+01:00")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statut").value("EN_ATTENTE"));
 
         Long id = contrats.lister().getFirst().getId();
-        mvc.perform(get("/contrats"))
+        mvc.perform(post("/api/v1/contrats/{id}/depart", id))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Remettre les clés")));
-        mvc.perform(post("/contrats/{id}/depart", id))
-                .andExpect(redirectedUrl("/contrats"));
-        assertThat(contrat(id).getStatut()).isEqualTo(EN_COURS);
+                .andExpect(jsonPath("$.statut").value("EN_COURS"))
+                .andExpect(jsonPath("$.vehicule.etat").value("EN_LOCATION"));
         assertThat(contrat(id).getDepartReel()).isEqualTo(DEBUT);
 
         horloge.placer(DEBUT.plusSeconds(1800));
-        mvc.perform(post("/contrats/{id}/retour", id))
-                .andExpect(redirectedUrl("/contrats"));
-        mvc.perform(get("/contrats"))
+        mvc.perform(post("/api/v1/contrats/{id}/retour", id))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Retour réel")));
-        assertThat(contrat(id).getStatut()).isEqualTo(TERMINE);
+                .andExpect(jsonPath("$.statut").value("TERMINE"))
+                .andExpect(jsonPath("$.retourReel").value("2026-12-01T13:30:00Z"));
         assertThat(etatVehicule()).isEqualTo(EtatVehicule.DISPONIBLE);
+
+        mvc.perform(post("/api/v1/contrats/{id}/retour", id))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/contrats/{id}", 999))
+                .andExpect(status().isNotFound());
     }
 
     @Test
     void refuseLesDoublonsDeClientDePermisEtDeVehicule() throws Exception {
-        assertThatThrownBy(() -> clients.creer(new NouveauClient(" moreau ", "camille", NAISSANCE, "PERMIS-02", "Lyon")))
-                .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> clients.creer(new NouveauClient("Dupont", "Alice", NAISSANCE, " permis-01 ", "Lyon")))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> clients.creer(Client.nouveau(" moreau ", "camille", NAISSANCE, "PERMIS-02", "Lyon")))
+                .isInstanceOf(ConflitException.class)
+                .hasMessageContaining("nom, ce prénom et cette date de naissance");
+        assertThatThrownBy(() -> clients.creer(Client.nouveau("Dupont", "Alice", NAISSANCE, " permis-01 ", "Lyon")))
+                .isInstanceOf(ConflitException.class)
+                .hasMessageContaining("permis");
         assertThatThrownBy(() -> vehicules.creer(nouveauVehicule("ab-123-cd")))
-                .isInstanceOf(DataIntegrityViolationException.class);
-        mvc.perform(post("/clients")
-                        .param("nom", "Martin").param("prenom", "Alex")
-                        .param("dateNaissance", "1992-05-01").param("numeroPermis", "PERMIS-01")
-                        .param("adresse", "Tours"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Ce numéro de permis ou cette identité existe déjà.")));
+                .isInstanceOf(ConflitException.class)
+                .hasMessageContaining("immatriculation");
+
+        mvc.perform(post("/api/v1/clients").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nom": "Martin", "prenom": "Alex", "dateNaissance": "1992-05-01",
+                         "numeroPermis": "PERMIS-01", "adresse": "Tours"}
+                        """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Ce numéro de permis est déjà utilisé par un autre client."));
     }
 
     @Test
@@ -155,11 +151,10 @@ class LocationAutoIntegrationTest {
         reserver(vehicule, 0, 60);
         reserver(vehicule, 60, 120);
         assertThatThrownBy(() -> reserver(vehicule, 30, 90))
-                .isInstanceOf(RegleMetierException.class)
+                .isInstanceOf(ConflitException.class)
                 .hasMessageContaining("chevauche");
 
-        vehicules.creer(nouveauVehicule("EF-456-GH"));
-        Long autreVehicule = vehicules.lister().getLast().getId();
+        Long autreVehicule = vehicules.creer(nouveauVehicule("EF-456-GH")).getId();
         reserver(autreVehicule, 0, 60);
         assertThat(contrats.lister()).hasSize(3);
     }
@@ -205,15 +200,15 @@ class LocationAutoIntegrationTest {
         Long bloque = reserver(vehicule, 120, 180);
         Long futur = reserver(vehicule, 240, 300);
         contrats.remettre(premier);
-        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
+        assertThat(contratsBdd.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
 
         horloge.placer(DEBUT.plusSeconds(3600));
-        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).containsExactly(vehicule);
+        assertThat(contratsBdd.trouverVehiculesAvecEcheance(horloge.instant())).containsExactly(vehicule);
         contrats.actualiserEcheances(vehicule);
-        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
+        assertThat(contratsBdd.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
 
         horloge.placer(DEBUT.plusSeconds(7200));
-        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).containsExactly(vehicule);
+        assertThat(contratsBdd.trouverVehiculesAvecEcheance(horloge.instant())).containsExactly(vehicule);
         contrats.actualiserEcheances(vehicule);
 
         assertThat(contrat(premier).getStatut()).isEqualTo(EN_RETARD);
@@ -221,7 +216,7 @@ class LocationAutoIntegrationTest {
         assertThat(contrat(bloque).getMotifAnnulation()).isEqualTo(MotifAnnulation.RETARD_PRECEDENT);
         assertThat(contrat(bloque).getAnnuleLe()).isEqualTo(DEBUT.plusSeconds(7200));
         assertThat(contrat(futur).getStatut()).isEqualTo(EN_ATTENTE);
-        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
+        assertThat(contratsBdd.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
     }
 
     @Test
@@ -238,142 +233,6 @@ class LocationAutoIntegrationTest {
         assertThat(contrat(suivant).getAnnuleLe()).isEqualTo(DEBUT.plusSeconds(7200));
     }
 
-    @ParameterizedTest
-    @ValueSource(longs = {60, 120})
-    void conserveLeDepartSuivantSiLeRetourEstEnregistreExactementASonHeure(long departSuivant) {
-        Long actif = reserver(vehicule, 0, 60);
-        Long suivant = reserver(vehicule, departSuivant, departSuivant + 60);
-        contrats.remettre(actif);
-        Instant retour = DEBUT.plusSeconds(departSuivant * 60);
-        horloge.placer(retour);
-
-        contrats.enregistrerRetour(actif);
-        contrats.actualiserEcheances(vehicule);
-
-        assertThat(contrat(actif).getStatut()).isEqualTo(TERMINE);
-        assertThat(contrat(actif).getRetourReel()).isEqualTo(retour);
-        assertThat(contrat(suivant).getStatut()).isEqualTo(EN_ATTENTE);
-        assertThat(contrat(suivant).getAnnuleLe()).isNull();
-        contrats.remettre(suivant);
-        assertThat(contrat(suivant).getDepartReel()).isEqualTo(retour);
-    }
-
-    @Test
-    void annuleUnDepartContiguALecheanceEtConserveSonHorodatageAuSecondPassage() {
-        Long actif = reserver(vehicule, 0, 60);
-        Long suivant = reserver(vehicule, 60, 120);
-        contrats.remettre(actif);
-        Instant echeance = DEBUT.plusSeconds(3600);
-        horloge.placer(echeance.minusNanos(1000));
-        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
-
-        horloge.placer(echeance);
-        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).containsExactly(vehicule);
-        contrats.actualiserEcheances(vehicule);
-        horloge.placer(echeance.plusSeconds(1));
-        contrats.actualiserEcheances(vehicule);
-
-        assertThat(contrat(actif).getStatut()).isEqualTo(EN_RETARD);
-        assertThat(contrat(suivant).getStatut()).isEqualTo(ANNULE);
-        assertThat(contrat(suivant).getMotifAnnulation()).isEqualTo(MotifAnnulation.RETARD_PRECEDENT);
-        assertThat(contrat(suivant).getAnnuleLe()).isEqualTo(echeance);
-        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
-    }
-
-    @Test
-    void postgresInterditUnSecondContratActifPourLeMemeVehicule() {
-        Long actif = reserver(vehicule, 0, 60);
-        Long suivant = reserver(vehicule, 60, 120);
-        contrats.remettre(actif);
-
-        assertThatThrownBy(() -> jdbc.update("""
-                UPDATE contrat SET statut = 'EN_COURS', depart_reel = debut_prevu WHERE id = ?
-                """, suivant))
-                .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("uq_contrat_actif");
-        assertThat(contrat(suivant).getStatut()).isEqualTo(EN_ATTENTE);
-    }
-
-    @Test
-    void refuseLesFormulairesInvalidesSansPersister() throws Exception {
-        mvc.perform(post("/clients"))
-                .andExpect(status().isOk())
-                .andExpect(model().attributeHasFieldErrors("formulaire", "nom", "numeroPermis"));
-        mvc.perform(post("/vehicules"))
-                .andExpect(status().isOk())
-                .andExpect(model().attributeHasFieldErrors("formulaire", "marque", "immatriculation"));
-        mvc.perform(post("/contrats")
-                        .param("clientId", client.toString())
-                        .param("vehiculeId", vehicule.toString())
-                        .param("debut", "date-invalide"))
-                .andExpect(status().isOk())
-                .andExpect(model().attributeHasFieldErrors("formulaire", "debut"));
-
-        assertThat(clients.lister()).hasSize(1);
-        assertThat(vehicules.lister()).hasSize(1);
-        assertThat(contrats.lister()).isEmpty();
-    }
-
-    @Test
-    void lesFormulairesNormalisentLePermisEtLImmatriculation() throws Exception {
-        mvc.perform(post("/clients")
-                        .param("nom", " Martin ").param("prenom", " Alex ")
-                        .param("dateNaissance", "1992-05-01").param("numeroPermis", " permis-02 ")
-                        .param("adresse", " Tours "))
-                .andExpect(redirectedUrl("/clients"));
-        mvc.perform(post("/vehicules")
-                        .param("marque", " Peugeot ").param("modele", " 208 ")
-                        .param("motorisation", "Essence").param("couleur", "Gris")
-                        .param("immatriculation", " ef-456-gh ").param("dateAcquisition", "2024-06-03"))
-                .andExpect(redirectedUrl("/vehicules"));
-
-        var clientCree = clients.lister().getFirst();
-        assertThat(clientCree.getNom()).isEqualTo("Martin");
-        assertThat(clientCree.getPrenom()).isEqualTo("Alex");
-        assertThat(clientCree.getNumeroPermis()).isEqualTo("PERMIS-02");
-        assertThat(clientCree.getAdresse()).isEqualTo("Tours");
-        assertThat(clientCree.getDateNaissance()).isEqualTo(LocalDate.of(1992, 5, 1));
-        var vehiculeCree = vehicules.lister().getFirst();
-        assertThat(vehiculeCree.getMarque()).isEqualTo("Peugeot");
-        assertThat(vehiculeCree.getModele()).isEqualTo("208");
-        assertThat(vehiculeCree.getImmatriculation()).isEqualTo("EF-456-GH");
-        assertThat(vehiculeCree.getMotorisation()).isEqualTo("Essence");
-        assertThat(vehiculeCree.getCouleur()).isEqualTo("Gris");
-        mvc.perform(post("/vehicules")
-                        .param("marque", "Peugeot").param("modele", "208")
-                        .param("motorisation", "Essence").param("couleur", "Gris")
-                        .param("immatriculation", "ef-456-gh").param("dateAcquisition", "2024-06-03"))
-                .andExpect(status().isOk())
-                .andExpect(model().attributeHasFieldErrorCode("formulaire", "immatriculation", "vehicule.doublon"));
-        assertThat(vehicules.lister()).hasSize(2);
-    }
-
-    @Test
-    void afficheLesErreursMetierDesActionsSansModifierLeContrat() throws Exception {
-        Long id = reserver(vehicule, 60, 120);
-
-        mvc.perform(post("/contrats/{id}/depart", id))
-                .andExpect(redirectedUrl("/contrats"))
-                .andExpect(flash().attribute("erreur", containsString("créneau ouvert")));
-        mvc.perform(post("/vehicules/{id}/remise-en-service", vehicule))
-                .andExpect(redirectedUrl("/vehicules"))
-                .andExpect(flash().attribute("erreur", containsString("Seul un véhicule en panne")));
-        assertThat(contrat(id).getStatut()).isEqualTo(EN_ATTENTE);
-        assertThat(etatVehicule()).isEqualTo(EtatVehicule.DISPONIBLE);
-    }
-
-    @Test
-    void accepteUneReservationFuturePendantUneLocation() {
-        Long actif = reserver(vehicule, 0, 60);
-        contrats.remettre(actif);
-        horloge.placer(DEBUT.plusSeconds(30));
-
-        Long suivant = reserver(vehicule, 60, 120);
-
-        assertThat(contrat(actif).getStatut()).isEqualTo(EN_COURS);
-        assertThat(contrat(suivant).getStatut()).isEqualTo(EN_ATTENTE);
-    }
-
     @Test
     void interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne() throws Exception {
         Long actif = reserver(vehicule, 0, 60);
@@ -382,9 +241,9 @@ class LocationAutoIntegrationTest {
         contrats.remettre(actif);
         horloge.placer(DEBUT.plusSeconds(1800));
 
-        mvc.perform(post("/vehicules/{id}/panne", vehicule))
-                .andExpect(redirectedUrl("/vehicules"));
-        assertThat(etatVehicule()).isEqualTo(EtatVehicule.EN_PANNE);
+        mvc.perform(post("/api/v1/vehicules/{id}/panne", vehicule))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etat").value("EN_PANNE"));
         for (Long id : List.of(actif, prochaine, future)) {
             assertThat(contrat(id).getStatut()).isEqualTo(ANNULE);
             assertThat(contrat(id).getMotifAnnulation()).isEqualTo(MotifAnnulation.PANNE);
@@ -392,24 +251,33 @@ class LocationAutoIntegrationTest {
         assertThat(contrat(actif).getAnnuleLe()).isEqualTo(DEBUT.plusSeconds(1800));
         assertThat(contrat(actif).getRetourReel()).isNull();
         assertThatThrownBy(() -> reserver(vehicule, 300, 360))
-                .isInstanceOf(RegleMetierException.class)
+                .isInstanceOf(ConflitException.class)
                 .hasMessageContaining("en panne");
-        assertThatThrownBy(() -> contrats.remettreEnService(vehicule))
-                .isInstanceOf(RegleMetierException.class)
-                .hasMessageContaining("récupération");
+        mvc.perform(post("/api/v1/vehicules/{id}/remise-en-service", vehicule))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(
+                        "Enregistrez d’abord la récupération du véhicule depuis le contrat interrompu."));
 
         horloge.placer(DEBUT.plusSeconds(2400));
-        mvc.perform(post("/contrats/{id}/recuperation", actif))
-                .andExpect(redirectedUrl("/contrats"));
-        mvc.perform(get("/contrats"))
+        mvc.perform(post("/api/v1/contrats/{id}/recuperation", actif))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Récupération")));
-        mvc.perform(post("/vehicules/{id}/remise-en-service", vehicule))
-                .andExpect(redirectedUrl("/vehicules"));
+                .andExpect(jsonPath("$.retourReel").value("2026-12-01T13:40:00Z"));
+        mvc.perform(post("/api/v1/vehicules/{id}/remise-en-service", vehicule))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etat").value("DISPONIBLE"));
         assertThat(contrat(actif).getRetourReel()).isEqualTo(DEBUT.plusSeconds(2400));
         assertThat(contrat(actif).getAnnuleLe()).isEqualTo(DEBUT.plusSeconds(1800));
         assertThat(contrat(prochaine).getStatut()).isEqualTo(ANNULE);
         assertThat(etatVehicule()).isEqualTo(EtatVehicule.DISPONIBLE);
+    }
+
+    @Test
+    void uneSecondePanneEstRefuseeSansToucherAuxContrats() throws Exception {
+        vehicules.declarerPanne(vehicule);
+
+        mvc.perform(post("/api/v1/vehicules/{id}/panne", vehicule))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Ce véhicule est déjà en panne."));
     }
 
     private boolean tentative(CountDownLatch prets, CountDownLatch depart) throws InterruptedException {
@@ -420,29 +288,33 @@ class LocationAutoIntegrationTest {
         try {
             reserver(vehicule, 0, 60);
             return true;
-        } catch (RegleMetierException exception) {
+        } catch (ConflitException exception) {
             assertThat(exception).hasMessageContaining("chevauche");
             return false;
         }
     }
 
     private Long reserver(Long vehiculeId, long debutMinutes, long finMinutes) {
-        return contrats.reserver(new NouvelleReservation(client, vehiculeId,
-                LocalDateTime.ofInstant(DEBUT.plusSeconds(debutMinutes * 60), ZoneOffset.UTC),
-                LocalDateTime.ofInstant(DEBUT.plusSeconds(finMinutes * 60), ZoneOffset.UTC)));
+        return contrats.reserver(client, vehiculeId,
+                DEBUT.plusSeconds(debutMinutes * 60), DEBUT.plusSeconds(finMinutes * 60)).getId();
+    }
+
+    private String reservation(String debut, String fin) {
+        return """
+                {"clientId": %d, "vehiculeId": %d, "debut": "%s", "fin": "%s"}
+                """.formatted(client, vehicule, debut, fin);
     }
 
     private Contrat contrat(Long id) {
-        return contrats.lister().stream().filter(contrat -> contrat.getId().equals(id)).findFirst().orElseThrow();
+        return contrats.trouver(id);
     }
 
     private EtatVehicule etatVehicule() {
-        return vehicules.lister().stream().filter(element -> element.getId().equals(vehicule))
-                .map(Vehicule::getEtat).findFirst().orElseThrow();
+        return vehicules.trouver(vehicule).getEtat();
     }
 
-    private NouveauVehicule nouveauVehicule(String immatriculation) {
-        return new NouveauVehicule("Renault", "Clio", "Hybride", "Bleu", immatriculation, ACQUISITION);
+    private static Vehicule nouveauVehicule(String immatriculation) {
+        return Vehicule.nouveau("Renault", "Clio", "Hybride", "Bleu", immatriculation, ACQUISITION);
     }
 
     @TestConfiguration(proxyBeanMethods = false)

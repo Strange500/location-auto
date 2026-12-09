@@ -1,20 +1,23 @@
 package fr.ecole.location.client.web;
 
+import java.net.URI;
+import java.util.List;
+
+import fr.ecole.location.client.dto.ClientOutput;
 import fr.ecole.location.client.dto.NouveauClient;
 import fr.ecole.location.client.service.ClientService;
 import jakarta.validation.Valid;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-@Controller
-@RequestMapping("/clients")
+@RestController
+@RequestMapping("/api/v1/clients")
 public class ClientController {
     private final ClientService clients;
 
@@ -23,29 +26,19 @@ public class ClientController {
     }
 
     @GetMapping
-    String page(Model model) {
-        model.addAttribute("formulaire", new NouveauClient(null, null, null, null, null));
-        return afficher(model);
+    public List<ClientOutput> lister() {
+        return clients.lister().stream().map(ClientOutput::depuis).toList();
+    }
+
+    @GetMapping("/{id}")
+    public ClientOutput trouver(@PathVariable Long id) {
+        return ClientOutput.depuis(clients.trouver(id));
     }
 
     @PostMapping
-    String ajouter(@Valid @ModelAttribute("formulaire") NouveauClient formulaire,
-                   BindingResult erreurs, Model model, RedirectAttributes redirection) {
-        if (erreurs.hasErrors()) {
-            return afficher(model);
-        }
-        try {
-            clients.creer(formulaire);
-        } catch (DataIntegrityViolationException exception) {
-            erreurs.reject("client.doublon", "Ce numéro de permis ou cette identité existe déjà.");
-            return afficher(model);
-        }
-        redirection.addFlashAttribute("succes", "Client ajouté.");
-        return "redirect:/clients";
-    }
-
-    private String afficher(Model model) {
-        model.addAttribute("clients", clients.lister());
-        return "clients";
+    public ResponseEntity<ClientOutput> creer(@Valid @RequestBody NouveauClient saisie) {
+        ClientOutput cree = ClientOutput.depuis(clients.creer(saisie.versMetier()));
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(cree.id()).toUri();
+        return ResponseEntity.created(location).body(cree);
     }
 }

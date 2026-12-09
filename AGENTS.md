@@ -1,10 +1,11 @@
 # Guide des agents pour Location Auto
 
-Location Auto est un TP de gestion des locations automobiles. Le projet utilise Java 21, Spring Boot, Thymeleaf et PostgreSQL.
+Location Auto est un TP de gestion des locations automobiles. Le projet utilise Java 21, Spring Boot (API REST), PostgreSQL et un front React compilé en un seul fichier (`front/`).
 
 ## Points d’entrée
 
-- [README](README.md) pour le périmètre, les schémas et le démarrage.
+- [README](README.md) pour le périmètre, les schémas, l’API et le démarrage.
+- [Contrat de l’API](openapi.yaml), qui fait référence pour les routes, les DTO et les codes d’erreur.
 - [Index de la mémoire](memory/README.md) pour retrouver le contexte durable du projet.
 - [Règles métier](memory/metier.md) avant de modifier les contrats, les dates ou les états des véhicules.
 - [Architecture](memory/architecture.md) pour repérer les couches et les transactions.
@@ -12,9 +13,13 @@ Location Auto est un TP de gestion des locations automobiles. Le projet utilise 
 
 ## Conventions du projet
 
-- Placez les classes dans la fonctionnalité concernée sous `fr.ecole.location`. Les packages `client`, `vehicule` et `contrat` utilisent les couches `web`, `dto`, `service`, `model` et `repository`.
-- Appliquez les transitions de location dans le service métier. Pour les opérations sur un même véhicule, conservez la vérification sous verrou dans la transaction.
+- Placez les classes dans la fonctionnalité concernée sous `fr.ecole.location`. Les packages `client`, `vehicule` et `contrat` utilisent les couches `web` (contrôleurs REST), `dto` (entrées et sorties de l’API), `service` (métier), `model` (modèle métier sans JPA) et `infrastructure` (entités, repositories, mappers, services d’accès BDD). `contrat` ajoute `listener` et `scheduling`.
+- Le modèle métier ne dépend jamais de JPA ni de Spring. Les services métier appellent les services d’accès BDD, jamais les repositories. Après une transition, enregistrez explicitement les objets modifiés.
+- Un fonctionnel ne dépend pas d’un fonctionnel qui dépend de lui : `contrat` peut dépendre de `vehicule` et de `client`, l’inverse passe par un événement ou une interface déclarée côté appelant (ex. `RecuperationsEnAttente`).
+- Les transitions de location sont orchestrées par le service métier, sous verrou du véhicule et dans une transaction. L’objet `Contrat` refuse lui-même les transitions impossibles.
+- Les erreurs métier passent par `IntrouvableException` (404), `ConflitException` (409) ou `ValidationMetierException` (400). Les contrôleurs n’ont pas de try/catch.
+- **Modifiez `openapi.yaml` avant les contrôleurs.** `ContratOpenApiTest` vérifie l’égalité des routes, et le front régénère son client avec `pnpm run api:generer`.
 - Versionnez les évolutions du schéma avec une nouvelle migration Flyway. Vérifiez les comportements qui dépendent de PostgreSQL avec la suite Testcontainers.
-- Mettez à jour le README si le parcours utilisateur, le démarrage ou un schéma change. Consignez les décisions confirmées et durables dans le fichier de mémoire concerné. Vérifiez les chemins cités et appuyez les descriptions du comportement actuel sur le code et les tests.
+- Mettez à jour le README si le parcours utilisateur, l’API, le démarrage ou un schéma change. Consignez les décisions confirmées et durables dans le fichier de mémoire concerné. Vérifiez les chemins cités et appuyez les descriptions du comportement actuel sur le code et les tests.
 
 La mémoire reste dans Git. Gardez-y le contexte propre au dépôt et utilisez des valeurs fictives dans les exemples.

@@ -2,25 +2,21 @@ package fr.ecole.location.vehicule.service;
 
 import java.util.List;
 
-import fr.ecole.location.vehicule.dto.NouveauVehicule;
 import fr.ecole.location.vehicule.model.Vehicule;
-import fr.ecole.location.vehicule.repository.VehiculeRepository;
-import org.springframework.stereotype.Service;
 
-@Service
-public class VehiculeService {
-    private final VehiculeRepository vehicules;
+/**
+ * Opérations métier sur le parc. Deux implémentations :
+ * {@link VehiculeServiceImpl} et {@link VehiculeServiceValidant}, le décorateur
+ * qui vérifie l'unicité de l'immatriculation avant de déléguer.
+ */
+public interface VehiculeService {
+    List<Vehicule> lister();
 
-    public VehiculeService(VehiculeRepository vehicules) {
-        this.vehicules = vehicules;
-    }
+    Vehicule trouver(Long id);
 
-    public List<Vehicule> lister() {
-        return vehicules.findAllByOrderByMarqueAscModeleAscImmatriculationAsc();
-    }
+    Vehicule creer(Vehicule nouveau);
 
-    public void creer(NouveauVehicule formulaire) {
-        vehicules.save(new Vehicule(formulaire.marque(), formulaire.modele(), formulaire.motorisation(),
-                formulaire.couleur(), formulaire.immatriculation(), formulaire.dateAcquisition()));
-    }
+    Vehicule declarerPanne(Long id);
+
+    Vehicule remettreEnService(Long id);
 }

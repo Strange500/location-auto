@@ -6,13 +6,16 @@ Le projet requiert un JDK 21. Le wrapper `./mvnw` fournit Maven. PostgreSQL est 
 
 Le profil `demo` ajoute trois clients, quatre véhicules et six contrats fictifs au premier chargement. Son SQL utilise le premier numéro de permis fictif comme repère et insère le jeu en une instruction atomique. Un redémarrage conserve les contrats modifiés. Les échéances sont calculées au moment du premier chargement. Pour rejouer un scénario avec de nouvelles dates, utilisez une base de développement dédiée. [Jeu de démonstration](../src/main/resources/demo/donnees.sql)
 
+## Front
+
+Le front publié ([static/index.html](../src/main/resources/static/index.html)) est un fichier unique généré depuis [front](../front). Après une modification du front ou de `openapi.yaml`, lancez `pnpm install` puis `pnpm run publier` dans `front/` (Node 18+ et pnpm). Le script régénère le client TypeScript depuis le contrat, vérifie les types, compile avec Parcel et copie le résultat. `pnpm dev` sert le front avec rechargement à chaud et redirige `/api` vers le port 3000.
+
 ## Vérification d’un changement
 
-- `./mvnw clean verify` lance la suite sur PostgreSQL avec Testcontainers. Docker doit être disponible.
-- `./mvnw test -Dtest='*,!**/*IntegrationTest'` lance les tests unitaires sans conteneur. Le rapport JaCoCo produit par `verify` agrège les tests unitaires et d’intégration dans `target/site/jacoco/index.html`.
-- La suite vérifie les formulaires MVC, les doublons, les créneaux contigus, les tentatives concurrentes de réserver un véhicule, les retards, les annulations et la récupération après panne.
+- `./mvnw clean verify` lance toute la suite, dont l’intégration sur PostgreSQL avec Testcontainers. Docker doit être disponible.
+- `./mvnw test -Dtest='*,!**/*IntegrationTest'` lance les tests unitaires sans conteneur : modèle, services, décorateurs, écouteur de panne, mappers, contrôleurs (`@WebMvcTest`) et conformité au contrat OpenAPI (`ContratOpenApiTest`).
+- La suite d’intégration vérifie l’API de bout en bout, les doublons, les créneaux contigus, les tentatives concurrentes de réserver un véhicule, les retards, les annulations, la panne par événement et la récupération après panne. Elle vérifie aussi que Spring injecte bien les décorateurs.
 - Les tests pilotent une `Clock` pour avancer jusqu’aux échéances. La tâche réelle est désactivée dans cette suite, qui exerce le service et la sélection des échéances de façon déterministe.
-- Les tests de frontière distinguent le retour enregistré exactement au départ suivant et le passage de la tâche à la même échéance quand le véhicule est encore absent. Ils vérifient également qu’un second passage conserve l’heure d’annulation.
 - Pour une vérification manuelle, le profil `demo` propose un départ immédiat, un véhicule déjà en retard et un couple de réservations à échéances rapprochées. En configuration standard, `LOCATION_INTERVALLE` vaut `10s` et règle le délai après chaque vérification.
 
-[Suite d’intégration](../src/test/java/fr/ecole/location/LocationAutoIntegrationTest.java) · [Configuration des horaires](../src/main/java/fr/ecole/location/config/ConfigurationHoraires.java)
+[Suite d’intégration](../src/test/java/fr/ecole/location/LocationAutoIntegrationTest.java) · [Conformité au contrat](../src/test/java/fr/ecole/location/ContratOpenApiTest.java) · [Configuration des horaires](../src/main/java/fr/ecole/location/config/ConfigurationHoraires.java)

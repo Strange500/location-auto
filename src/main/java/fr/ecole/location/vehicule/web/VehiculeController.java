@@ -1,78 +1,58 @@
 package fr.ecole.location.vehicule.web;
 
-import fr.ecole.location.commun.RegleMetierException;
-import fr.ecole.location.contrat.service.ContratService;
+import java.net.URI;
+import java.util.List;
+
 import fr.ecole.location.vehicule.dto.NouveauVehicule;
+import fr.ecole.location.vehicule.dto.VehiculeOutput;
 import fr.ecole.location.vehicule.service.VehiculeService;
 import jakarta.validation.Valid;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-@Controller
-@RequestMapping("/vehicules")
+/**
+ * Les changements d'état (panne, remise en service) sont des {@code POST} d'actions :
+ * ce sont des opérations métier avec des règles, pas la modification libre d'un champ.
+ */
+@RestController
+@RequestMapping("/api/v1/vehicules")
 public class VehiculeController {
     private final VehiculeService vehicules;
-    private final ContratService contrats;
 
-    public VehiculeController(VehiculeService vehicules, ContratService contrats) {
+    public VehiculeController(VehiculeService vehicules) {
         this.vehicules = vehicules;
-        this.contrats = contrats;
     }
 
     @GetMapping
-    String page(Model model) {
-        model.addAttribute("formulaire", new NouveauVehicule(null, null, null, null, null, null));
-        return afficher(model);
+    public List<VehiculeOutput> lister() {
+        return vehicules.lister().stream().map(VehiculeOutput::depuis).toList();
+    }
+
+    @GetMapping("/{id}")
+    public VehiculeOutput trouver(@PathVariable Long id) {
+        return VehiculeOutput.depuis(vehicules.trouver(id));
     }
 
     @PostMapping
-    String ajouter(@Valid @ModelAttribute("formulaire") NouveauVehicule formulaire,
-                   BindingResult erreurs, Model model, RedirectAttributes redirection) {
-        if (erreurs.hasErrors()) {
-            return afficher(model);
-        }
-        try {
-            vehicules.creer(formulaire);
-        } catch (DataIntegrityViolationException exception) {
-            erreurs.rejectValue("immatriculation", "vehicule.doublon", "Cette immatriculation existe déjà.");
-            return afficher(model);
-        }
-        redirection.addFlashAttribute("succes", "Véhicule ajouté.");
-        return "redirect:/vehicules";
+    public ResponseEntity<VehiculeOutput> creer(@Valid @RequestBody NouveauVehicule saisie) {
+        VehiculeOutput cree = VehiculeOutput.depuis(vehicules.creer(saisie.versMetier()));
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(cree.id()).toUri();
+        return ResponseEntity.created(location).body(cree);
     }
 
     @PostMapping("/{id}/panne")
-    String panne(@PathVariable Long id, RedirectAttributes redirection) {
-        return modifierEtat(() -> contrats.declarerPanne(id),
-                "Panne déclarée. Les contrats concernés ont été annulés.", redirection);
+    public VehiculeOutput declarerPanne(@PathVariable Long id) {
+        return VehiculeOutput.depuis(vehicules.declarerPanne(id));
     }
 
     @PostMapping("/{id}/remise-en-service")
-    String remiseEnService(@PathVariable Long id, RedirectAttributes redirection) {
-        return modifierEtat(() -> contrats.remettreEnService(id),
-                "Véhicule remis en service.", redirection);
-    }
-
-    private String afficher(Model model) {
-        model.addAttribute("vehicules", vehicules.lister());
-        return "vehicules";
-    }
-
-    private String modifierEtat(Runnable action, String succes, RedirectAttributes redirection) {
-        try {
-            action.run();
-            redirection.addFlashAttribute("succes", succes);
-        } catch (RegleMetierException exception) {
-            redirection.addFlashAttribute("erreur", exception.getMessage());
-        }
-        return "redirect:/vehicules";
+    public VehiculeOutput remettreEnService(@PathVariable Long id) {
+        return VehiculeOutput.depuis(vehicules.remettreEnService(id));
     }
 }

@@ -3,39 +3,37 @@ package fr.ecole.location.vehicule.model;
 import java.time.LocalDate;
 import java.util.Locale;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-
-@Entity
+/**
+ * Véhicule du point de vue métier : aucune dépendance à JPA.
+ * Le constructeur normalise la saisie (espaces retirés, immatriculation en majuscules).
+ */
 public class Vehicule {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    private String marque;
-    private String modele;
-    private String motorisation;
-    private String couleur;
-    private String immatriculation;
-    private LocalDate dateAcquisition;
-
-    @Enumerated(EnumType.STRING)
+    private final Long id;
+    private final String marque;
+    private final String modele;
+    private final String motorisation;
+    private final String couleur;
+    private final String immatriculation;
+    private final LocalDate dateAcquisition;
     private EtatVehicule etat;
 
-    protected Vehicule() {
-    }
-
-    public Vehicule(String marque, String modele, String motorisation, String couleur, String immatriculation, LocalDate dateAcquisition) {
+    public Vehicule(Long id, String marque, String modele, String motorisation, String couleur,
+                    String immatriculation, LocalDate dateAcquisition, EtatVehicule etat) {
+        this.id = id;
         this.marque = marque.strip();
         this.modele = modele.strip();
         this.motorisation = motorisation.strip();
         this.couleur = couleur.strip();
         this.immatriculation = immatriculation.strip().toUpperCase(Locale.ROOT);
         this.dateAcquisition = dateAcquisition;
-        etat = EtatVehicule.DISPONIBLE;
+        this.etat = etat;
+    }
+
+    /** Véhicule pas encore enregistré : il entre dans le parc à l'état disponible. */
+    public static Vehicule nouveau(String marque, String modele, String motorisation, String couleur,
+                                   String immatriculation, LocalDate dateAcquisition) {
+        return new Vehicule(null, marque, modele, motorisation, couleur, immatriculation, dateAcquisition,
+                EtatVehicule.DISPONIBLE);
     }
 
     public Long getId() { return id; }

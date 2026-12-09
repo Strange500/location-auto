@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: docker.io/postgres:17-alpine
+    image: postgres:17-alpine
     environment:
       POSTGRES_DB: location
       POSTGRES_USER: '${DB_USER:-location}'
