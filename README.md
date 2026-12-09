@@ -126,7 +126,7 @@ stateDiagram-v2
 | Annuler les contrats en attente lors d’une panne | La transaction de panne annule les réservations en attente et interrompt la location active. Un test vérifie l’annulation de plusieurs contrats, la récupération et la remise en service. |
 | Signaler les retards et annuler la réservation suivante si son départ est bloqué | Les tests avec horloge contrôlée vérifient le passage en retard, la conservation d’un départ encore possible et l’annulation d’un départ bloqué, y compris si le retour intervient avant le prochain passage de la tâche. |
 
-La suite [LocationAutoIntegrationTest](src/test/java/fr/ecole/location/LocationAutoIntegrationTest.java) exécute huit tests avec Spring MVC et un PostgreSQL isolé dans Testcontainers.
+La suite [LocationAutoIntegrationTest](src/test/java/fr/ecole/location/LocationAutoIntegrationTest.java) exerce Spring MVC et un PostgreSQL isolé dans Testcontainers. [DonneesDemoIntegrationTest](src/test/java/fr/ecole/location/demo/DonneesDemoIntegrationTest.java) vérifie le chargement du profil `demo` et la conservation des données lors d’un nouveau chargement. Les tests unitaires couvrent les validations du service de location, les conversions horaires et la délégation des échéances.
 
 ## Démarrage et démonstration
 
@@ -158,10 +158,12 @@ Le profil `demo` ajoute trois clients, quatre véhicules et six contrats au prem
 | `LOCATION_ZONE` | `Europe/Paris` |
 | `LOCATION_INTERVALLE` | `10s` entre deux vérifications |
 
-Si `DB_PORT` change, alignez le port dans `DB_URL`. Pour arrêter PostgreSQL, utilisez `docker compose down`.
+Depuis la racine du projet, Compose et Spring Boot peuvent lire les variables dans `.env`. Utilisez des lignes simples `NOM=valeur`, sans guillemets. Si le port 5432 est occupé, définissez par exemple `DB_PORT=5433`. L’URL JDBC par défaut suit ce port. Si vous avez défini `DB_URL`, vérifiez qu’elle pointe vers la bonne instance. Pour arrêter PostgreSQL, utilisez `docker compose down`.
 
 Avec Docker actif, lancez la suite d’intégration.
 
 ```sh
 ./mvnw verify
 ```
+
+Le rapport JaCoCo est généré dans `target/site/jacoco/index.html`. Pour exécuter uniquement les tests unitaires, utilisez `./mvnw test -Dtest='*,!**/*IntegrationTest'`.

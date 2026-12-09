@@ -25,6 +25,8 @@ import fr.ecole.location.vehicule.model.Vehicule;
 import fr.ecole.location.vehicule.service.VehiculeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -50,6 +52,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -232,6 +236,142 @@ class LocationAutoIntegrationTest {
         assertThat(contrat(premier).getStatut()).isEqualTo(TERMINE);
         assertThat(contrat(suivant).getStatut()).isEqualTo(ANNULE);
         assertThat(contrat(suivant).getAnnuleLe()).isEqualTo(DEBUT.plusSeconds(7200));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {60, 120})
+    void conserveLeDepartSuivantSiLeRetourEstEnregistreExactementASonHeure(long departSuivant) {
+        Long actif = reserver(vehicule, 0, 60);
+        Long suivant = reserver(vehicule, departSuivant, departSuivant + 60);
+        contrats.remettre(actif);
+        Instant retour = DEBUT.plusSeconds(departSuivant * 60);
+        horloge.placer(retour);
+
+        contrats.enregistrerRetour(actif);
+        contrats.actualiserEcheances(vehicule);
+
+        assertThat(contrat(actif).getStatut()).isEqualTo(TERMINE);
+        assertThat(contrat(actif).getRetourReel()).isEqualTo(retour);
+        assertThat(contrat(suivant).getStatut()).isEqualTo(EN_ATTENTE);
+        assertThat(contrat(suivant).getAnnuleLe()).isNull();
+        contrats.remettre(suivant);
+        assertThat(contrat(suivant).getDepartReel()).isEqualTo(retour);
+    }
+
+    @Test
+    void annuleUnDepartContiguALecheanceEtConserveSonHorodatageAuSecondPassage() {
+        Long actif = reserver(vehicule, 0, 60);
+        Long suivant = reserver(vehicule, 60, 120);
+        contrats.remettre(actif);
+        Instant echeance = DEBUT.plusSeconds(3600);
+        horloge.placer(echeance.minusNanos(1000));
+        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
+
+        horloge.placer(echeance);
+        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).containsExactly(vehicule);
+        contrats.actualiserEcheances(vehicule);
+        horloge.placer(echeance.plusSeconds(1));
+        contrats.actualiserEcheances(vehicule);
+
+        assertThat(contrat(actif).getStatut()).isEqualTo(EN_RETARD);
+        assertThat(contrat(suivant).getStatut()).isEqualTo(ANNULE);
+        assertThat(contrat(suivant).getMotifAnnulation()).isEqualTo(MotifAnnulation.RETARD_PRECEDENT);
+        assertThat(contrat(suivant).getAnnuleLe()).isEqualTo(echeance);
+        assertThat(reservations.trouverVehiculesAvecEcheance(horloge.instant())).isEmpty();
+    }
+
+    @Test
+    void postgresInterditUnSecondContratActifPourLeMemeVehicule() {
+        Long actif = reserver(vehicule, 0, 60);
+        Long suivant = reserver(vehicule, 60, 120);
+        contrats.remettre(actif);
+
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE contrat SET statut = 'EN_COURS', depart_reel = debut_prevu WHERE id = ?
+                """, suivant))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_contrat_actif");
+        assertThat(contrat(suivant).getStatut()).isEqualTo(EN_ATTENTE);
+    }
+
+    @Test
+    void refuseLesFormulairesInvalidesSansPersister() throws Exception {
+        mvc.perform(post("/clients"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrors("formulaire", "nom", "numeroPermis"));
+        mvc.perform(post("/vehicules"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrors("formulaire", "marque", "immatriculation"));
+        mvc.perform(post("/contrats")
+                        .param("clientId", client.toString())
+                        .param("vehiculeId", vehicule.toString())
+                        .param("debut", "date-invalide"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrors("formulaire", "debut"));
+
+        assertThat(clients.lister()).hasSize(1);
+        assertThat(vehicules.lister()).hasSize(1);
+        assertThat(contrats.lister()).isEmpty();
+    }
+
+    @Test
+    void lesFormulairesNormalisentLePermisEtLImmatriculation() throws Exception {
+        mvc.perform(post("/clients")
+                        .param("nom", " Martin ").param("prenom", " Alex ")
+                        .param("dateNaissance", "1992-05-01").param("numeroPermis", " permis-02 ")
+                        .param("adresse", " Tours "))
+                .andExpect(redirectedUrl("/clients"));
+        mvc.perform(post("/vehicules")
+                        .param("marque", " Peugeot ").param("modele", " 208 ")
+                        .param("motorisation", "Essence").param("couleur", "Gris")
+                        .param("immatriculation", " ef-456-gh ").param("dateAcquisition", "2024-06-03"))
+                .andExpect(redirectedUrl("/vehicules"));
+
+        var clientCree = clients.lister().getFirst();
+        assertThat(clientCree.getNom()).isEqualTo("Martin");
+        assertThat(clientCree.getPrenom()).isEqualTo("Alex");
+        assertThat(clientCree.getNumeroPermis()).isEqualTo("PERMIS-02");
+        assertThat(clientCree.getAdresse()).isEqualTo("Tours");
+        assertThat(clientCree.getDateNaissance()).isEqualTo(LocalDate.of(1992, 5, 1));
+        var vehiculeCree = vehicules.lister().getFirst();
+        assertThat(vehiculeCree.getMarque()).isEqualTo("Peugeot");
+        assertThat(vehiculeCree.getModele()).isEqualTo("208");
+        assertThat(vehiculeCree.getImmatriculation()).isEqualTo("EF-456-GH");
+        assertThat(vehiculeCree.getMotorisation()).isEqualTo("Essence");
+        assertThat(vehiculeCree.getCouleur()).isEqualTo("Gris");
+        mvc.perform(post("/vehicules")
+                        .param("marque", "Peugeot").param("modele", "208")
+                        .param("motorisation", "Essence").param("couleur", "Gris")
+                        .param("immatriculation", "ef-456-gh").param("dateAcquisition", "2024-06-03"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrorCode("formulaire", "immatriculation", "vehicule.doublon"));
+        assertThat(vehicules.lister()).hasSize(2);
+    }
+
+    @Test
+    void afficheLesErreursMetierDesActionsSansModifierLeContrat() throws Exception {
+        Long id = reserver(vehicule, 60, 120);
+
+        mvc.perform(post("/contrats/{id}/depart", id))
+                .andExpect(redirectedUrl("/contrats"))
+                .andExpect(flash().attribute("erreur", containsString("créneau ouvert")));
+        mvc.perform(post("/vehicules/{id}/remise-en-service", vehicule))
+                .andExpect(redirectedUrl("/vehicules"))
+                .andExpect(flash().attribute("erreur", containsString("Seul un véhicule en panne")));
+        assertThat(contrat(id).getStatut()).isEqualTo(EN_ATTENTE);
+        assertThat(etatVehicule()).isEqualTo(EtatVehicule.DISPONIBLE);
+    }
+
+    @Test
+    void accepteUneReservationFuturePendantUneLocation() {
+        Long actif = reserver(vehicule, 0, 60);
+        contrats.remettre(actif);
+        horloge.placer(DEBUT.plusSeconds(30));
+
+        Long suivant = reserver(vehicule, 60, 120);
+
+        assertThat(contrat(actif).getStatut()).isEqualTo(EN_COURS);
+        assertThat(contrat(suivant).getStatut()).isEqualTo(EN_ATTENTE);
     }
 
     @Test
