@@ -5,10 +5,10 @@ import java.util.List;
 import fr.ecole.location.commun.HorairesAgence;
 import fr.ecole.location.commun.exception.ConflitException;
 import fr.ecole.location.commun.exception.IntrouvableException;
-import fr.ecole.location.vehicule.infrastructure.FilePannes;
 import fr.ecole.location.vehicule.infrastructure.VehiculesBdd;
 import fr.ecole.location.vehicule.model.Vehicule;
 import fr.ecole.location.vehicule.model.VehiculeEnPanneEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,14 +22,14 @@ public class VehiculeServiceImpl implements VehiculeService {
 
     private final VehiculesBdd vehicules;
     private final RecuperationsEnAttente recuperations;
-    private final FilePannes pannes;
+    private final ApplicationEventPublisher evenements;
     private final HorairesAgence horaires;
 
     public VehiculeServiceImpl(VehiculesBdd vehicules, RecuperationsEnAttente recuperations,
-                               FilePannes pannes, HorairesAgence horaires) {
+                               ApplicationEventPublisher evenements, HorairesAgence horaires) {
         this.vehicules = vehicules;
         this.recuperations = recuperations;
-        this.pannes = pannes;
+        this.evenements = evenements;
         this.horaires = horaires;
     }
 
@@ -51,7 +51,11 @@ public class VehiculeServiceImpl implements VehiculeService {
         return vehicules.enregistrer(nouveau);
     }
 
-    /** Enregistre la panne et son événement dans la même transaction. */
+    /**
+     * Passe le véhicule en panne sous verrou, puis publie l'événement.
+     * L'écouteur des contrats est synchrone : il s'exécute dans cette transaction,
+     * donc la panne et les annulations sont atomiques.
+     */
     @Override
     @Transactional
     public Vehicule declarerPanne(Long id) {
@@ -61,7 +65,7 @@ public class VehiculeServiceImpl implements VehiculeService {
         }
         vehicule.changerEtat(EN_PANNE);
         Vehicule enregistre = vehicules.enregistrer(vehicule);
-        pannes.ajouter(new VehiculeEnPanneEvent(id, horaires.maintenant()));
+        evenements.publishEvent(new VehiculeEnPanneEvent(id, horaires.maintenant()));
         return enregistre;
     }
 
@@ -71,9 +75,6 @@ public class VehiculeServiceImpl implements VehiculeService {
         Vehicule vehicule = verrouiller(id);
         if (vehicule.getEtat() != EN_PANNE) {
             throw new ConflitException("Seul un véhicule en panne peut être remis en service.");
-        }
-        if (pannes.contient(id)) {
-            throw new ConflitException("La panne est en cours de traitement.");
         }
         if (recuperations.existePour(id)) {
             throw new ConflitException("Enregistrez d’abord la récupération du véhicule depuis le contrat interrompu.");

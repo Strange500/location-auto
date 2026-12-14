@@ -13,7 +13,7 @@ Location Auto est un TP de gestion des locations automobiles. Le projet utilise 
 
 ## Conventions du projet
 
-- Placez les classes dans la fonctionnalité concernée sous `fr.ecole.location`. Les packages `client`, `vehicule` et `contrat` utilisent les couches `web` (contrôleurs REST), `dto` (entrées et sorties de l’API), `service` (métier), `model` (modèle métier sans JPA) et `infrastructure` (entités, repositories, mappers, services d’accès BDD). `contrat` ajoute `scheduling`.
+- Placez les classes dans la fonctionnalité concernée sous `fr.ecole.location`. Les packages `client`, `vehicule` et `contrat` utilisent les couches `web` (contrôleurs REST), `dto` (entrées et sorties de l’API), `service` (métier), `model` (modèle métier sans JPA) et `infrastructure` (entités, repositories, mappers, services d’accès BDD). `contrat` ajoute `listener` et `scheduling`.
 - Le modèle métier ne dépend jamais de JPA ni de Spring. Les services métier appellent les services d’accès BDD, jamais les repositories. Après une transition, enregistrez explicitement les objets modifiés.
 - Un fonctionnel ne dépend pas d’un fonctionnel qui dépend de lui : `contrat` peut dépendre de `vehicule` et de `client`, l’inverse passe par un événement ou une interface déclarée côté appelant (ex. `RecuperationsEnAttente`).
 - Les transitions de location sont orchestrées par le service métier, sous verrou du véhicule et dans une transaction. L’objet `Contrat` refuse lui-même les transitions impossibles.

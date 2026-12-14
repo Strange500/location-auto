@@ -5,14 +5,14 @@
 L’application est un monolithe Spring Boot qui expose une API REST sous `/api/v1`, décrite par [openapi.yaml](../openapi.yaml). Un front React séparé, compilé en un seul fichier, est servi comme page d’accueil par la même application. Il ne communique qu’avec l’API.
 
 - `client`, `vehicule` et `contrat` regroupent les couches de chaque fonctionnalité : `web` (contrôleurs REST), `dto` (entrées validées et sorties), `service` (métier), `model` (modèle métier sans JPA) et `infrastructure` (entités JPA, repositories Spring Data, mappers et services d’accès BDD).
-- `contrat.service` traite les pannes persistées. `contrat.scheduling` déclenche le traitement des échéances.
+- `contrat.listener` contient l’écouteur de l’événement de panne. `contrat.scheduling` déclenche le traitement des échéances.
 - `commun` contient `HorairesAgence` (horloge et fuseau), `commun.exception` les exceptions métier et `commun.web` la traduction des erreurs (`GestionErreurs`, `Erreur`). `config` configure l’horloge, le fuseau et la planification. `demo` charge les données fictives avec le profil `demo`.
 - `LocationAutoApplication` reste dans `fr.ecole.location` pour la découverte des composants et des entités. Le front publié est [static/index.html](../src/main/resources/static/index.html), ses sources sont dans [front](../front).
 
 ## Patterns retenus
 
 - **Décorateur** : `ClientServiceValidant` et `VehiculeServiceValidant` (`@Primary`) enveloppent l’implémentation de base (injectée par `@Qualifier`) et vérifient l’unicité dans la même transaction.
-- **File de pannes PostgreSQL**. La transaction de déclaration insère un événement horodaté. Le consommateur verrouille le véhicule, retire la ligne et annule les contrats dans une transaction. Une erreur laisse la ligne disponible au prochain passage.
+- **Observer** : `VehiculeServiceImpl.declarerPanne` publie `VehiculeEnPanneEvent`. `AnnulationSurPanneListener` est synchrone et exige une transaction existante (`Propagation.MANDATORY`) : panne et annulations sont atomiques.
 - **Inversion de dépendance** : `RecuperationsEnAttente` est déclarée dans `vehicule.service` et implémentée par `contrat.service.RecuperationsEnAttenteContrats`. Aucun code de `vehicule` n’importe `contrat`.
 - **Mapper et DTO** : entité ↔ métier dans `infrastructure`, métier → DTO de sortie dans les contrôleurs.
 

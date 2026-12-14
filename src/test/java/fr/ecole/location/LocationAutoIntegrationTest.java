@@ -20,7 +20,6 @@ import fr.ecole.location.contrat.infrastructure.ContratsBdd;
 import fr.ecole.location.contrat.model.Contrat;
 import fr.ecole.location.contrat.model.MotifAnnulation;
 import fr.ecole.location.contrat.service.ContratService;
-import fr.ecole.location.contrat.service.TraitementPanne;
 import fr.ecole.location.vehicule.model.EtatVehicule;
 import fr.ecole.location.vehicule.model.Vehicule;
 import fr.ecole.location.vehicule.service.VehiculeService;
@@ -35,11 +34,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.yaml.snakeyaml.Yaml;
 
 import static fr.ecole.location.contrat.model.StatutContrat.ANNULE;
@@ -67,8 +66,6 @@ class LocationAutoIntegrationTest {
     private static final LocalDate NAISSANCE = LocalDate.of(1990, 3, 5);
     private static final LocalDate ACQUISITION = LocalDate.of(2024, 6, 3);
 
-    @Autowired private TransactionTemplate transactions;
-    @Autowired private TraitementPanne traitementPanne;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ClientService clients;
     @Autowired private VehiculeService vehicules;
@@ -82,7 +79,7 @@ class LocationAutoIntegrationTest {
 
     @BeforeEach
     void preparer() {
-        jdbc.execute("TRUNCATE panne_a_traiter, contrat, vehicule, client RESTART IDENTITY");
+        jdbc.execute("TRUNCATE contrat, vehicule, client RESTART IDENTITY");
         horloge.placer(DEBUT);
         client = clients.creer(Client.nouveau("Moreau", "Camille", NAISSANCE, "PERMIS-01", "Lyon")).getId();
         vehicule = vehicules.creer(nouveauVehicule("AB-123-CD")).getId();
@@ -251,15 +248,6 @@ class LocationAutoIntegrationTest {
         mvc.perform(post("/api/v1/vehicules/{id}/panne", vehicule))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.etat").value("EN_PANNE"));
-        assertThatThrownBy(() -> vehicules.remettreEnService(vehicule))
-                .isInstanceOf(ConflitException.class).hasMessageContaining("traitement");
-        transactions.executeWithoutResult(transaction -> {
-            traitementPanne.traiter(vehicule);
-            transaction.setRollbackOnly();
-        });
-        assertThat(contrat(actif).getStatut()).isEqualTo(EN_COURS);
-        traitementPanne.traiter(vehicule);
-        traitementPanne.traiter(vehicule); // Une reprise après acquittement est sans effet.
         for (Long id : List.of(actif, prochaine, future)) {
             assertThat(contrat(id).getStatut()).isEqualTo(ANNULE);
             assertThat(contrat(id).getMotifAnnulation()).isEqualTo(MotifAnnulation.PANNE);
@@ -285,6 +273,31 @@ class LocationAutoIntegrationTest {
         assertThat(contrat(actif).getAnnuleLe()).isEqualTo(DEBUT.plusSeconds(1800));
         assertThat(contrat(prochaine).getStatut()).isEqualTo(ANNULE);
         assertThat(etatVehicule()).isEqualTo(EtatVehicule.DISPONIBLE);
+    }
+
+    @Test
+    void annuleLaDeclarationDePanneSiUneAnnulationDeContratEchoue() {
+        Long actif = reserver(vehicule, 0, 60);
+        Long suivant = reserver(vehicule, 60, 120);
+        contrats.remettre(actif);
+        horloge.placer(DEBUT.plusSeconds(1800));
+
+        jdbc.execute("""
+                ALTER TABLE contrat ADD CONSTRAINT ck_test_annulation
+                CHECK (id <> %d OR statut <> 'ANNULE')
+                """.formatted(suivant));
+        try {
+            assertThatThrownBy(() -> vehicules.declarerPanne(vehicule))
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasStackTraceContaining("ck_test_annulation");
+
+            assertThat(etatVehicule()).isEqualTo(EtatVehicule.EN_LOCATION);
+            assertThat(contrat(actif).getStatut()).isEqualTo(EN_COURS);
+            assertThat(contrat(actif).getAnnuleLe()).isNull();
+            assertThat(contrat(suivant).getStatut()).isEqualTo(EN_ATTENTE);
+        } finally {
+            jdbc.execute("ALTER TABLE contrat DROP CONSTRAINT ck_test_annulation");
+        }
     }
 
     @Test

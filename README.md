@@ -26,7 +26,7 @@ flowchart LR
 | Couche | Package | Rôle |
 | --- | --- | --- |
 | Interface | `*.web`, `*.dto`, `commun.web` | Contrôleurs REST, DTO d’entrée (validés) et de sortie, traduction des exceptions en codes HTTP |
-| Métier | `*.service`, `*.model`, `contrat.scheduling` | Règles du sujet, transitions du contrat, verrous et transactions. **Aucune dépendance à JPA** |
+| Métier | `*.service`, `*.model`, `contrat.listener`, `contrat.scheduling` | Règles du sujet, transitions du contrat, verrous et transactions. **Aucune dépendance à JPA** |
 | Infrastructure | `*.infrastructure` | Entités JPA, repositories Spring Data, mappers entité ↔ métier, services d’accès BDD (`ClientsBdd`, `VehiculesBdd`, `ContratsBdd`) |
 | Commun | `commun`, `commun.exception`, `config`, `demo` | Exceptions métier, horloge et fuseau de l’agence, configuration, données de démonstration |
 
@@ -35,7 +35,7 @@ flowchart LR
 | Pattern / principe | Où | Pourquoi |
 | --- | --- | --- |
 | **Décorateur** | `ClientServiceValidant`, `VehiculeServiceValidant` | Ajoute les règles d’unicité autour du service de base sans le modifier (ouvert/fermé). Composition derrière une interface, et non héritage |
-| **File transactionnelle** | PostgreSQL, `FilePannes`, `TraitementPanne` | La déclaration écrit la panne et son événement ensemble. Les annulations et le retrait de l’événement sont validés ensemble lors du traitement. |
+| **Observer** (événements Spring) | `VehiculeEnPanneEvent` → `AnnulationSurPanneListener` | Le véhicule n’a pas besoin de connaître les contrats. Écouteur **synchrone** : panne et annulations sont dans la même transaction |
 | **Inversion de dépendance** | `RecuperationsEnAttente` (déclarée dans `vehicule`, implémentée dans `contrat`) | Supprime le cycle `vehicule` ↔ `contrat` : toutes les dépendances vont de `contrat` vers `vehicule` |
 | **Mapper** | `ClientMapper`, `VehiculeMapper`, `ContratMapper` | Le modèle métier reste indépendant de JPA, donc testable sans base |
 | **DTO** | `NouveauClient`, `ContratOutput`… | L’API n’expose jamais d’entité ni d’objet métier |
@@ -167,7 +167,7 @@ stateDiagram-v2
 L’objet métier `Contrat` refuse lui-même les transitions absentes de ce diagramme (409). [Modèle Contrat](src/main/java/fr/ecole/location/contrat/model/Contrat.java)
 
 - **Retard.** Une location active passe en retard quand le véhicule manque à l’échéance. Le contrat suivant est annulé si le véhicule est toujours absent à l’heure prévue de ce départ. Un retour tardif effectué avant cet horaire conserve la réservation. Le retour traite aussi les départs bloqués entre deux passages de la tâche planifiée.
-- **Panne.** Le véhicule passe à `EN_PANNE` et inscrit un événement en base. Au prochain passage, le consommateur annule les réservations en attente (règle du sujet) et interrompt la location en cours avec le motif `PANNE` (ajout de l’équipe). L’agent enregistre ensuite la récupération du véhicule, puis confirme la remise en service, refusée tant que la récupération n’est pas faite. Les contrats annulés restent dans l’historique.
+- **Panne.** Le véhicule passe à `EN_PANNE` et publie un événement. L’écouteur des contrats annule les réservations en attente (règle du sujet) et interrompt la location en cours avec le motif `PANNE` (ajout de l’équipe). L’agent enregistre ensuite la récupération du véhicule, puis confirme la remise en service, refusée tant que la récupération n’est pas faite. Les contrats annulés restent dans l’historique.
 
 ## Couverture du sujet du TP
 
@@ -179,7 +179,7 @@ L’objet métier `Contrat` refuse lui-même les transitions absentes de ce diag
 | Véhicule unique (immatriculation) | `VehiculeServiceValidant` + contrainte SQL | `VehiculeServiceValidantTest.refuseUneImmatriculationExistante` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
 | Un client peut louer plusieurs véhicules, un véhicule un seul client par période | Vérification du chevauchement sous verrou | `ContratServiceTest.refuseUnCreneauQuiChevaucheUnContrat` | `autoriseLesCreneauxContigusEtPlusieursVehiculesPourUnClient`, `arbitreDeuxReservationsConcurrentesSurLeMemeCreneau` |
 | Véhicule en panne non louable | Refus dans `ContratService.reserver` | `ContratServiceTest.refuseLaReservationDunVehiculeEnPanne` | `interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne` |
-| Panne → contrats en attente annulés | Événement + `AnnulationContratsSurPanne` | `AnnulationContratsSurPanneTest`, `VehiculeServiceImplTest.declarerPannePasseEnPanneEtPublieLEvenement` | `interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne` |
+| Panne → contrats en attente annulés | Événement + `AnnulationSurPanneListener` | `AnnulationSurPanneListenerTest`, `VehiculeServiceImplTest.declarerPannePasseEnPanneEtPublieLEvenement` | `interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne` |
 | Retard si le véhicule n’est pas rendu à l’échéance | `ContratService.actualiserEcheances` + tâche planifiée | `ContratServiceTest.passeEnRetardApresLEcheance` | `conserveLaReservationSuivanteSiLeVehiculeEstRenduAvantSonDepart` |
 | Contrat suivant annulé si le retard bloque son départ | `ContratService.traiterRetard` | `ContratServiceTest.annuleLaReservationSuivanteBloqueeParLeRetard` | `annuleSeulementLesDepartsDejaBloquesParLeRetard`, `leRetourTraiteAussiLesDepartsManquesEntreDeuxVerifications` |
 | Cohérence des transitions | Garde-fous de `Contrat` | `ContratTest` | `creeEtClotureUnContratParLApi` (second retour refusé) |
@@ -253,7 +253,7 @@ Si `DB_PORT` change, alignez le port dans `DB_URL`. Pour arrêter PostgreSQL, ut
 
 | Type | Classes |
 | --- | --- |
-| Unitaires · métier | `ContratTest`, `ContratServiceTest`, `ClientServiceImplTest`, `ClientServiceValidantTest`, `VehiculeServiceImplTest`, `VehiculeServiceValidantTest`, `AnnulationContratsSurPanneTest`, `RecuperationsEnAttenteContratsTest`, `HorairesAgenceTest`, `VerificationEcheancesTest` |
+| Unitaires · métier | `ContratTest`, `ContratServiceTest`, `ClientServiceImplTest`, `ClientServiceValidantTest`, `VehiculeServiceImplTest`, `VehiculeServiceValidantTest`, `AnnulationSurPanneListenerTest`, `RecuperationsEnAttenteContratsTest`, `HorairesAgenceTest`, `VerificationEcheancesTest` |
 | Unitaires · infrastructure | `ClientMapperTest`, `VehiculeMapperTest`, `ContratMapperTest` |
 | Unitaires · interface REST | `ClientControllerTest`, `VehiculeControllerTest`, `ContratControllerTest`, `GestionErreursTest`, `ContratOpenApiTest` |
 | Intégration (Docker) | `LocationAutoIntegrationTest`, `DonneesDemoIntegrationTest` |

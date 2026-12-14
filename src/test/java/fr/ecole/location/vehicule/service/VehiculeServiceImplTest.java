@@ -9,7 +9,6 @@ import java.util.Optional;
 import fr.ecole.location.commun.HorairesAgence;
 import fr.ecole.location.commun.exception.ConflitException;
 import fr.ecole.location.commun.exception.IntrouvableException;
-import fr.ecole.location.vehicule.infrastructure.FilePannes;
 import fr.ecole.location.vehicule.infrastructure.VehiculesBdd;
 import fr.ecole.location.vehicule.model.EtatVehicule;
 import fr.ecole.location.vehicule.model.Vehicule;
@@ -17,6 +16,7 @@ import fr.ecole.location.vehicule.model.VehiculeEnPanneEvent;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.Mockito;
+import org.springframework.context.ApplicationEventPublisher;
 
 import static fr.ecole.location.vehicule.model.EtatVehicule.DISPONIBLE;
 import static fr.ecole.location.vehicule.model.EtatVehicule.EN_LOCATION;
@@ -36,8 +36,8 @@ class VehiculeServiceImplTest {
 
     private final VehiculesBdd vehicules = mock(VehiculesBdd.class);
     private final RecuperationsEnAttente recuperations = mock(RecuperationsEnAttente.class);
-    private final FilePannes pannes = mock(FilePannes.class);
-    private final VehiculeServiceImpl service = new VehiculeServiceImpl(vehicules, recuperations, pannes,
+    private final ApplicationEventPublisher evenements = mock(ApplicationEventPublisher.class);
+    private final VehiculeServiceImpl service = new VehiculeServiceImpl(vehicules, recuperations, evenements,
             new HorairesAgence(Clock.fixed(MAINTENANT, ZoneOffset.UTC), ZoneOffset.UTC));
 
     @Test
@@ -66,9 +66,9 @@ class VehiculeServiceImplTest {
         Vehicule enPanne = service.declarerPanne(VEHICULE_ID);
 
         assertThat(enPanne.getEtat()).isEqualTo(EN_PANNE);
-        InOrder ordre = Mockito.inOrder(vehicules, pannes);
+        InOrder ordre = Mockito.inOrder(vehicules, evenements);
         ordre.verify(vehicules).enregistrer(vehicule);
-        ordre.verify(pannes).ajouter(new VehiculeEnPanneEvent(VEHICULE_ID, MAINTENANT));
+        ordre.verify(evenements).publishEvent(new VehiculeEnPanneEvent(VEHICULE_ID, MAINTENANT));
     }
 
     @Test
@@ -79,7 +79,7 @@ class VehiculeServiceImplTest {
                 .isInstanceOf(ConflitException.class)
                 .hasMessageContaining("déjà en panne");
         verify(vehicules, never()).enregistrer(any());
-        verifyNoInteractions(pannes);
+        verifyNoInteractions(evenements);
     }
 
     @Test
@@ -87,7 +87,7 @@ class VehiculeServiceImplTest {
         assertThatThrownBy(() -> service.declarerPanne(VEHICULE_ID))
                 .isInstanceOf(IntrouvableException.class)
                 .hasMessage("Véhicule introuvable.");
-        verifyNoInteractions(pannes);
+        verifyNoInteractions(evenements);
     }
 
     @Test
