@@ -2,6 +2,7 @@ package fr.ecole.location.contrat.model;
 
 import java.util.Set;
 
+@io.swagger.v3.oas.annotations.media.Schema(enumAsRef = true)
 public enum StatutContrat {
     EN_ATTENTE("En attente"),
     EN_COURS("En cours"),

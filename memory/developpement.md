@@ -8,7 +8,7 @@ Le profil `demo` ajoute trois clients, quatre véhicules et six contrats fictifs
 
 ## Front
 
-Le front publié ([static/index.html](../src/main/resources/static/index.html)) est un fichier unique généré depuis [front](../front). Après une modification du front ou de `openapi.yaml`, lancez `pnpm install` puis `pnpm run publier` dans `front/` (Node 18+ et pnpm). Le script régénère le client TypeScript depuis le contrat, vérifie les types, compile avec Parcel et copie le résultat. `pnpm dev` sert le front avec rechargement à chaud et redirige `/api` vers le port 3000.
+Le front publié ([static/index.html](../src/main/resources/static/index.html)) est un fichier unique généré depuis [front](../front). Après un changement d’API, démarrez le back et lancez `pnpm run api:exporter` depuis `front/`. Après une modification du front, lancez `pnpm install` puis `pnpm run publier` dans `front/` (Node 18+ et pnpm). Le script régénère le client TypeScript depuis le contrat, vérifie les types, compile avec Parcel et copie le résultat. `pnpm dev` sert le front avec rechargement à chaud et redirige `/api` vers le port 3000.
 
 ## Vérification d’un changement
 

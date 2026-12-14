@@ -1,5 +1,7 @@
 package fr.ecole.location;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -18,6 +20,7 @@ import fr.ecole.location.contrat.infrastructure.ContratsBdd;
 import fr.ecole.location.contrat.model.Contrat;
 import fr.ecole.location.contrat.model.MotifAnnulation;
 import fr.ecole.location.contrat.service.ContratService;
+import fr.ecole.location.contrat.service.TraitementPanne;
 import fr.ecole.location.vehicule.model.EtatVehicule;
 import fr.ecole.location.vehicule.model.Vehicule;
 import fr.ecole.location.vehicule.service.VehiculeService;
@@ -36,6 +39,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.yaml.snakeyaml.Yaml;
 
 import static fr.ecole.location.contrat.model.StatutContrat.ANNULE;
 import static fr.ecole.location.contrat.model.StatutContrat.EN_ATTENTE;
@@ -62,6 +67,8 @@ class LocationAutoIntegrationTest {
     private static final LocalDate NAISSANCE = LocalDate.of(1990, 3, 5);
     private static final LocalDate ACQUISITION = LocalDate.of(2024, 6, 3);
 
+    @Autowired private TransactionTemplate transactions;
+    @Autowired private TraitementPanne traitementPanne;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ClientService clients;
     @Autowired private VehiculeService vehicules;
@@ -75,7 +82,7 @@ class LocationAutoIntegrationTest {
 
     @BeforeEach
     void preparer() {
-        jdbc.execute("TRUNCATE contrat, vehicule, client RESTART IDENTITY");
+        jdbc.execute("TRUNCATE panne_a_traiter, contrat, vehicule, client RESTART IDENTITY");
         horloge.placer(DEBUT);
         client = clients.creer(Client.nouveau("Moreau", "Camille", NAISSANCE, "PERMIS-01", "Lyon")).getId();
         vehicule = vehicules.creer(nouveauVehicule("AB-123-CD")).getId();
@@ -244,6 +251,15 @@ class LocationAutoIntegrationTest {
         mvc.perform(post("/api/v1/vehicules/{id}/panne", vehicule))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.etat").value("EN_PANNE"));
+        assertThatThrownBy(() -> vehicules.remettreEnService(vehicule))
+                .isInstanceOf(ConflitException.class).hasMessageContaining("traitement");
+        transactions.executeWithoutResult(transaction -> {
+            traitementPanne.traiter(vehicule);
+            transaction.setRollbackOnly();
+        });
+        assertThat(contrat(actif).getStatut()).isEqualTo(EN_COURS);
+        traitementPanne.traiter(vehicule);
+        traitementPanne.traiter(vehicule); // Une reprise après acquittement est sans effet.
         for (Long id : List.of(actif, prochaine, future)) {
             assertThat(contrat(id).getStatut()).isEqualTo(ANNULE);
             assertThat(contrat(id).getMotifAnnulation()).isEqualTo(MotifAnnulation.PANNE);
@@ -278,6 +294,15 @@ class LocationAutoIntegrationTest {
         mvc.perform(post("/api/v1/vehicules/{id}/panne", vehicule))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Ce véhicule est déjà en panne."));
+    }
+
+    @Test
+    void leContratExporteCorrespondALaSpecificationSpringdoc() throws Exception {
+        String yaml = mvc.perform(get("/v3/api-docs.yaml"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        Object attendu = new Yaml().load(Files.readString(Path.of("openapi.yaml")));
+        Object genere = new Yaml().load(yaml);
+        assertThat(genere).isEqualTo(attendu);
     }
 
     private boolean tentative(CountDownLatch prets, CountDownLatch depart) throws InterruptedException {

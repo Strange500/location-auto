@@ -4,41 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/clients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lister les clients (tri par nom puis prénom) */
-        get: operations["listerClients"];
-        put?: never;
-        /** Créer un client */
-        post: operations["creerClient"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/clients/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lire un client */
-        get: operations["trouverClient"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/vehicules": {
         parameters: {
             query?: never;
@@ -57,17 +22,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/vehicules/{id}": {
+    "/api/v1/vehicules/{id}/remise-en-service": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Lire un véhicule */
-        get: operations["trouverVehicule"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Remettre un véhicule en service */
+        post: operations["remettreEnService"];
         delete?: never;
         options?: never;
         head?: never;
@@ -83,33 +48,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Déclarer une panne
-         * @description Passe le véhicule EN_PANNE, annule ses réservations en attente et interrompt la location en cours
-         *     (motif PANNE). Refusé si le véhicule est déjà en panne.
-         */
+        /** Déclarer une panne */
         post: operations["declarerPanne"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/vehicules/{id}/remise-en-service": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Remettre un véhicule en service
-         * @description Repasse le véhicule DISPONIBLE. Refusé s'il n'est pas en panne, ou si la récupération
-         *     de la location interrompue n'a pas été enregistrée.
-         */
-        post: operations["remettreEnService"];
         delete?: never;
         options?: never;
         head?: never;
@@ -126,50 +66,8 @@ export interface paths {
         /** Lister les contrats (du plus récent au plus ancien départ prévu) */
         get: operations["listerContrats"];
         put?: never;
-        /**
-         * Réserver un créneau (contrat EN_ATTENTE)
-         * @description Refusé si la fin ne suit pas le début (400), si le créneau commence avant la minute courante (400),
-         *     si le client ou le véhicule n'existe pas (404), si le véhicule est en panne, encore en location
-         *     pour un départ immédiat, ou si le créneau chevauche un autre contrat (409).
-         */
+        /** Réserver un créneau (contrat EN_ATTENTE) */
         post: operations["reserver"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contrats/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lire un contrat */
-        get: operations["trouverContrat"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contrats/{id}/depart": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Remettre les clés (EN_ATTENTE → EN_COURS)
-         * @description Le créneau doit être ouvert et le véhicule disponible.
-         */
-        post: operations["remettreLesCles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -185,11 +83,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Enregistrer le retour (EN_COURS ou EN_RETARD → TERMINE)
-         * @description Annule aussi les réservations suivantes dont le départ a été bloqué par le retard
-         *     (motif RETARD_PRECEDENT).
-         */
+        /** Enregistrer le retour (EN_COURS ou EN_RETARD → TERMINE) */
         post: operations["enregistrerRetour"];
         delete?: never;
         options?: never;
@@ -214,56 +108,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contrats/{id}/depart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remettre les clés (EN_ATTENTE → EN_COURS) */
+        post: operations["remettreLesCles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les clients (tri par nom puis prénom) */
+        get: operations["listerClients"];
+        put?: never;
+        /** Créer un client */
+        post: operations["creerClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lire un véhicule */
+        get: operations["trouverVehicule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contrats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lire un contrat */
+        get: operations["trouverContrat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lire un client */
+        get: operations["trouverClient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @enum {string} */
-        EtatVehicule: "DISPONIBLE" | "EN_LOCATION" | "EN_PANNE";
-        /** @enum {string} */
-        StatutContrat: "EN_ATTENTE" | "EN_COURS" | "EN_RETARD" | "TERMINE" | "ANNULE";
-        NouveauClient: {
-            /** @example Moreau */
-            nom: string;
-            /** @example Camille */
-            prenom: string;
-            /**
-             * Format: date
-             * @example 1990-03-05
-             */
-            dateNaissance: string;
-            /** @example PERMIS-01 */
-            numeroPermis: string;
-            /** @example 2 rue Fictive, Lyon */
-            adresse: string;
-        };
-        ClientOutput: {
-            /** Format: int64 */
-            id: number;
-            nom: string;
-            prenom: string;
-            /** Format: date */
-            dateNaissance: string;
-            numeroPermis: string;
-            adresse: string;
+        Erreur: {
+            /** Format: int32 */
+            statut: number;
+            message: string;
+            champs?: {
+                [key: string]: string;
+            };
         };
         NouveauVehicule: {
-            /** @example Renault */
             marque: string;
-            /** @example Clio */
             modele: string;
-            /** @example Hybride */
             motorisation: string;
-            /** @example Bleu */
             couleur: string;
-            /** @example AB-123-CD */
             immatriculation: string;
-            /**
-             * Format: date
-             * @example 2024-06-03
-             */
+            /** Format: date */
             dateAcquisition: string;
         };
+        /** @enum {string} */
+        EtatVehicule: "DISPONIBLE" | "EN_LOCATION" | "EN_PANNE";
         VehiculeOutput: {
             /** Format: int64 */
             id: number;
@@ -281,32 +234,16 @@ export interface components {
             clientId: number;
             /** Format: int64 */
             vehiculeId: number;
-            /**
-             * Format: date-time
-             * @description Date et heure avec décalage (ISO 8601), ex. 2026-12-01T14:00:00+01:00
-             */
+            /** Format: date-time */
             debut: string;
-            /**
-             * Format: date-time
-             * @description Borne exclue. Doit être postérieure au début.
-             */
+            /** Format: date-time */
             fin: string;
         };
         ClientResume: {
             /** Format: int64 */
             id: number;
-            /** @example Camille Moreau */
             nomComplet: string;
         };
-        VehiculeResume: {
-            /** Format: int64 */
-            id: number;
-            /** @example Renault Clio */
-            designation: string;
-            immatriculation: string;
-            etat: components["schemas"]["EtatVehicule"];
-        };
-        /** @description Les dates sont exprimées dans le fuseau de l'agence (Europe/Paris par défaut). */
         ContratOutput: {
             /** Format: int64 */
             id: number;
@@ -326,20 +263,37 @@ export interface components {
             motifAnnulation?: "PANNE" | "RETARD_PRECEDENT" | null;
             statut: components["schemas"]["StatutContrat"];
         };
-        Erreur: {
-            /** @example 409 */
-            statut: number;
-            /** @example Ce créneau chevauche déjà un contrat de ce véhicule. */
-            message: string;
-            /** @description Erreurs par champ (400 sur une saisie invalide uniquement) */
-            champs?: {
-                [key: string]: string;
-            };
+        /** @enum {string} */
+        StatutContrat: "EN_ATTENTE" | "EN_COURS" | "EN_RETARD" | "TERMINE" | "ANNULE";
+        VehiculeResume: {
+            /** Format: int64 */
+            id: number;
+            designation: string;
+            immatriculation: string;
+            etat: components["schemas"]["EtatVehicule"];
+        };
+        NouveauClient: {
+            nom: string;
+            prenom: string;
+            /** Format: date */
+            dateNaissance: string;
+            numeroPermis: string;
+            adresse: string;
+        };
+        ClientOutput: {
+            /** Format: int64 */
+            id: number;
+            nom: string;
+            prenom: string;
+            /** Format: date */
+            dateNaissance: string;
+            numeroPermis: string;
+            adresse: string;
         };
     };
     responses: {
-        /** @description Saisie invalide ou incohérente */
-        SaisieInvalide: {
+        /** @description Bad Request */
+        Erreur400: {
             headers: {
                 [name: string]: unknown;
             };
@@ -347,8 +301,8 @@ export interface components {
                 "application/json": components["schemas"]["Erreur"];
             };
         };
-        /** @description Ressource introuvable */
-        Introuvable: {
+        /** @description Not Found */
+        Erreur404: {
             headers: {
                 [name: string]: unknown;
             };
@@ -356,8 +310,8 @@ export interface components {
                 "application/json": components["schemas"]["Erreur"];
             };
         };
-        /** @description Doublon, chevauchement ou état incompatible */
-        Conflit: {
+        /** @description Conflict */
+        Erreur409: {
             headers: {
                 [name: string]: unknown;
             };
@@ -366,88 +320,13 @@ export interface components {
             };
         };
     };
-    parameters: {
-        Id: number;
-    };
+    parameters: never;
     requestBodies: never;
-    headers: {
-        /** @description URL de la ressource créée */
-        Location: string;
-    };
+    headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    listerClients: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Liste des clients */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientOutput"][];
-                };
-            };
-        };
-    };
-    creerClient: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NouveauClient"];
-            };
-        };
-        responses: {
-            /** @description Client créé */
-            201: {
-                headers: {
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientOutput"];
-                };
-            };
-            400: components["responses"]["SaisieInvalide"];
-            409: components["responses"]["Conflit"];
-        };
-    };
-    trouverClient: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Client */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientOutput"];
-                };
-            };
-            404: components["responses"]["Introuvable"];
-        };
-    };
     listerVehicules: {
         parameters: {
             query?: never;
@@ -457,7 +336,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Liste des véhicules */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -481,65 +360,19 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Véhicule créé */
+            /** @description Création */
             201: {
                 headers: {
-                    Location: components["headers"]["Location"];
+                    /** @description URI de la ressource créée */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["VehiculeOutput"];
                 };
             };
-            400: components["responses"]["SaisieInvalide"];
-            409: components["responses"]["Conflit"];
-        };
-    };
-    trouverVehicule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Véhicule */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehiculeOutput"];
-                };
-            };
-            404: components["responses"]["Introuvable"];
-        };
-    };
-    declarerPanne: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Véhicule mis à jour */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehiculeOutput"];
-                };
-            };
-            404: components["responses"]["Introuvable"];
-            409: components["responses"]["Conflit"];
+            400: components["responses"]["Erreur400"];
+            409: components["responses"]["Erreur409"];
         };
     };
     remettreEnService: {
@@ -547,13 +380,13 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["Id"];
+                id: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Véhicule mis à jour */
+            /** @description Succès */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -562,8 +395,32 @@ export interface operations {
                     "application/json": components["schemas"]["VehiculeOutput"];
                 };
             };
-            404: components["responses"]["Introuvable"];
-            409: components["responses"]["Conflit"];
+            404: components["responses"]["Erreur404"];
+            409: components["responses"]["Erreur409"];
+        };
+    };
+    declarerPanne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Succès */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiculeOutput"];
+                };
+            };
+            404: components["responses"]["Erreur404"];
+            409: components["responses"]["Erreur409"];
         };
     };
     listerContrats: {
@@ -575,7 +432,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Liste des contrats */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -599,66 +456,20 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Contrat créé */
+            /** @description Création */
             201: {
                 headers: {
-                    Location: components["headers"]["Location"];
+                    /** @description URI de la ressource créée */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ContratOutput"];
                 };
             };
-            400: components["responses"]["SaisieInvalide"];
-            404: components["responses"]["Introuvable"];
-            409: components["responses"]["Conflit"];
-        };
-    };
-    trouverContrat: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Contrat */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContratOutput"];
-                };
-            };
-            404: components["responses"]["Introuvable"];
-        };
-    };
-    remettreLesCles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Contrat mis à jour */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContratOutput"];
-                };
-            };
-            404: components["responses"]["Introuvable"];
-            409: components["responses"]["Conflit"];
+            400: components["responses"]["Erreur400"];
+            404: components["responses"]["Erreur404"];
+            409: components["responses"]["Erreur409"];
         };
     };
     enregistrerRetour: {
@@ -666,13 +477,13 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["Id"];
+                id: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Contrat mis à jour */
+            /** @description Succès */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -681,8 +492,8 @@ export interface operations {
                     "application/json": components["schemas"]["ContratOutput"];
                 };
             };
-            404: components["responses"]["Introuvable"];
-            409: components["responses"]["Conflit"];
+            404: components["responses"]["Erreur404"];
+            409: components["responses"]["Erreur409"];
         };
     };
     enregistrerRecuperation: {
@@ -690,13 +501,13 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["Id"];
+                id: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Contrat mis à jour */
+            /** @description Succès */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -705,8 +516,149 @@ export interface operations {
                     "application/json": components["schemas"]["ContratOutput"];
                 };
             };
-            404: components["responses"]["Introuvable"];
-            409: components["responses"]["Conflit"];
+            404: components["responses"]["Erreur404"];
+            409: components["responses"]["Erreur409"];
+        };
+    };
+    remettreLesCles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Succès */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContratOutput"];
+                };
+            };
+            404: components["responses"]["Erreur404"];
+            409: components["responses"]["Erreur409"];
+        };
+    };
+    listerClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOutput"][];
+                };
+            };
+        };
+    };
+    creerClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NouveauClient"];
+            };
+        };
+        responses: {
+            /** @description Création */
+            201: {
+                headers: {
+                    /** @description URI de la ressource créée */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOutput"];
+                };
+            };
+            400: components["responses"]["Erreur400"];
+            409: components["responses"]["Erreur409"];
+        };
+    };
+    trouverVehicule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Succès */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiculeOutput"];
+                };
+            };
+            404: components["responses"]["Erreur404"];
+        };
+    };
+    trouverContrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Succès */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContratOutput"];
+                };
+            };
+            404: components["responses"]["Erreur404"];
+        };
+    };
+    trouverClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Succès */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOutput"];
+                };
+            };
+            404: components["responses"]["Erreur404"];
         };
     };
 }

@@ -28,7 +28,7 @@ import org.yaml.snakeyaml.Yaml;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Approche contract-first : openapi.yaml fait référence. Ce test compare les routes
+ * Compare les routes de l’export springdoc
  * déclarées dans le contrat à celles réellement exposées par les contrôleurs.
  * Il ne demande ni base ni Docker (contrôleurs seuls, services mockés).
  */

@@ -13,12 +13,12 @@ Location Auto est un TP de gestion des locations automobiles. Le projet utilise 
 
 ## Conventions du projet
 
-- Placez les classes dans la fonctionnalité concernée sous `fr.ecole.location`. Les packages `client`, `vehicule` et `contrat` utilisent les couches `web` (contrôleurs REST), `dto` (entrées et sorties de l’API), `service` (métier), `model` (modèle métier sans JPA) et `infrastructure` (entités, repositories, mappers, services d’accès BDD). `contrat` ajoute `listener` et `scheduling`.
+- Placez les classes dans la fonctionnalité concernée sous `fr.ecole.location`. Les packages `client`, `vehicule` et `contrat` utilisent les couches `web` (contrôleurs REST), `dto` (entrées et sorties de l’API), `service` (métier), `model` (modèle métier sans JPA) et `infrastructure` (entités, repositories, mappers, services d’accès BDD). `contrat` ajoute `scheduling`.
 - Le modèle métier ne dépend jamais de JPA ni de Spring. Les services métier appellent les services d’accès BDD, jamais les repositories. Après une transition, enregistrez explicitement les objets modifiés.
 - Un fonctionnel ne dépend pas d’un fonctionnel qui dépend de lui : `contrat` peut dépendre de `vehicule` et de `client`, l’inverse passe par un événement ou une interface déclarée côté appelant (ex. `RecuperationsEnAttente`).
 - Les transitions de location sont orchestrées par le service métier, sous verrou du véhicule et dans une transaction. L’objet `Contrat` refuse lui-même les transitions impossibles.
 - Les erreurs métier passent par `IntrouvableException` (404), `ConflitException` (409) ou `ValidationMetierException` (400). Les contrôleurs n’ont pas de try/catch.
-- **Modifiez `openapi.yaml` avant les contrôleurs.** `ContratOpenApiTest` vérifie l’égalité des routes, et le front régénère son client avec `pnpm run api:generer`.
+- Modifiez les contrôleurs et DTO Java. Depuis `front/`, lancez `pnpm run api:exporter` contre le back démarré pour actualiser `openapi.yaml` et le client TypeScript.
 - Versionnez les évolutions du schéma avec une nouvelle migration Flyway. Vérifiez les comportements qui dépendent de PostgreSQL avec la suite Testcontainers.
 - Mettez à jour le README si le parcours utilisateur, l’API, le démarrage ou un schéma change. Consignez les décisions confirmées et durables dans le fichier de mémoire concerné. Vérifiez les chemins cités et appuyez les descriptions du comportement actuel sur le code et les tests.
 

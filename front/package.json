@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "api:exporter": "bash scripts/exporter-openapi.sh",
     "api:generer": "openapi-typescript ../openapi.yaml -o src/api/schema.d.ts",
     "api:verifier": "redocly lint ../openapi.yaml",
     "publier": "bash scripts/publier.sh"

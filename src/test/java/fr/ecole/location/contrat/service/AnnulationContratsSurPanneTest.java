@@ -1,4 +1,4 @@
-package fr.ecole.location.contrat.listener;
+package fr.ecole.location.contrat.service;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,13 +23,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class AnnulationSurPanneListenerTest {
+class AnnulationContratsSurPanneTest {
     private static final long VEHICULE_ID = 20L;
     private static final Instant PANNE = Instant.parse("2026-12-01T13:30:00Z");
     private static final Instant DEBUT = Instant.parse("2026-12-01T13:00:00Z");
 
     private final ContratsBdd contrats = mock(ContratsBdd.class);
-    private final AnnulationSurPanneListener listener = new AnnulationSurPanneListener(contrats);
+    private final AnnulationContratsSurPanne listener = new AnnulationContratsSurPanne(contrats);
 
     private final Client client = new Client(1L, "Moreau", "Camille", LocalDate.of(1990, 3, 5), "PERMIS-01", "Lyon");
     private final Vehicule vehicule = new Vehicule(VEHICULE_ID, "Renault", "Clio", "Hybride", "Bleu", "AB-123-CD",

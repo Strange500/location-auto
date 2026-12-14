@@ -18,3 +18,10 @@ location:
   zone: '${LOCATION_ZONE:Europe/Paris}'
   echeances:
     intervalle: '${LOCATION_INTERVALLE:10s}'
+
+springdoc:
+  paths-to-match: /api/v1/**
+  api-docs:
+    version: OPENAPI_3_0
+  default-produces-media-type: application/json
+  override-with-generic-response: false
