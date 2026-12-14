@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,6 +33,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -62,6 +66,7 @@ class LocationAutoIntegrationTest {
     private static final LocalDate NAISSANCE = LocalDate.of(1990, 3, 5);
     private static final LocalDate ACQUISITION = LocalDate.of(2024, 6, 3);
 
+    @Autowired private RequestMappingHandlerMapping routes;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ClientService clients;
     @Autowired private VehiculeService vehicules;
@@ -272,12 +277,60 @@ class LocationAutoIntegrationTest {
     }
 
     @Test
+    void annuleLaDeclarationDePanneSiUneAnnulationDeContratEchoue() {
+        Long actif = reserver(vehicule, 0, 60);
+        Long suivant = reserver(vehicule, 60, 120);
+        contrats.remettre(actif);
+        horloge.placer(DEBUT.plusSeconds(1800));
+
+        jdbc.execute("""
+                ALTER TABLE contrat ADD CONSTRAINT ck_test_annulation
+                CHECK (id <> %d OR statut <> 'ANNULE')
+                """.formatted(suivant));
+        try {
+            assertThatThrownBy(() -> vehicules.declarerPanne(vehicule))
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasStackTraceContaining("ck_test_annulation");
+
+            assertThat(etatVehicule()).isEqualTo(EtatVehicule.EN_LOCATION);
+            assertThat(contrat(actif).getStatut()).isEqualTo(EN_COURS);
+            assertThat(contrat(actif).getAnnuleLe()).isNull();
+            assertThat(contrat(suivant).getStatut()).isEqualTo(EN_ATTENTE);
+        } finally {
+            jdbc.execute("ALTER TABLE contrat DROP CONSTRAINT ck_test_annulation");
+        }
+    }
+
+    @Test
     void uneSecondePanneEstRefuseeSansToucherAuxContrats() throws Exception {
         vehicules.declarerPanne(vehicule);
 
         mvc.perform(post("/api/v1/vehicules/{id}/panne", vehicule))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Ce véhicule est déjà en panne."));
+    }
+
+    @Test
+    void lesRoutesExposeesCorrespondentALaSpecificationSpringdoc() throws Exception {
+        String document = mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        com.fasterxml.jackson.databind.JsonNode chemins = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(document).path("paths");
+        Set<String> routesDocumentees = new java.util.TreeSet<>();
+        chemins.fields().forEachRemaining(chemin -> chemin.getValue().fieldNames()
+                .forEachRemaining(verbe -> routesDocumentees.add(verbe.toUpperCase() + " " + chemin.getKey())));
+
+        Set<String> routesExposees = new java.util.TreeSet<>();
+        for (RequestMappingInfo info : routes.getHandlerMethods().keySet()) {
+            for (String chemin : info.getPathPatternsCondition().getPatternValues()) {
+                if (chemin.startsWith("/api/")) {
+                    info.getMethodsCondition().getMethods()
+                            .forEach(verbe -> routesExposees.add(verbe.name() + " " + chemin));
+                }
+            }
+        }
+        assertThat(routesDocumentees).isEqualTo(routesExposees);
     }
 
     private boolean tentative(CountDownLatch prets, CountDownLatch depart) throws InterruptedException {

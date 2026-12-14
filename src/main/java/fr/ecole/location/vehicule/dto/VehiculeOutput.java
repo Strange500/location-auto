@@ -4,8 +4,10 @@ import java.time.LocalDate;
 
 import fr.ecole.location.vehicule.model.EtatVehicule;
 import fr.ecole.location.vehicule.model.Vehicule;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /** Véhicule renvoyé par l'API. */
+@Schema(requiredProperties = {"id", "marque", "modele", "motorisation", "couleur", "immatriculation", "dateAcquisition", "etat"})
 public record VehiculeOutput(
         Long id,
         String marque,

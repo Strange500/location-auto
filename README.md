@@ -19,8 +19,7 @@ flowchart LR
     Metier --> Infra["Infrastructure · BDD services, mappers, entités JPA"]
     Infra --> Base[("PostgreSQL")]
     Flyway["Flyway · migrations"] --> Base
-    Contrat["openapi.yaml · contrat de l’API"] -.->|"génère le client"| Front
-    Contrat -.->|"vérifié par un test"| Web
+    Web -.->|"springdoc génère les types"| Front
 ```
 
 | Couche | Package | Rôle |
@@ -40,7 +39,7 @@ flowchart LR
 | **Mapper** | `ClientMapper`, `VehiculeMapper`, `ContratMapper` | Le modèle métier reste indépendant de JPA, donc testable sans base |
 | **DTO** | `NouveauClient`, `ContratOutput`… | L’API n’expose jamais d’entité ni d’objet métier |
 | **Repository** | Spring Data JPA | Accès aux données standard, verrou `PESSIMISTIC_WRITE` sur le véhicule |
-| **Contract-first** | `openapi.yaml` | Le contrat est écrit avant le code : le front en génère son client, un test vérifie que les contrôleurs l’exposent à l’identique |
+| **OpenAPI généré** | Contrôleurs et DTO Java, springdoc | Le front génère ses types depuis le document exposé sur `/v3/api-docs.yaml`. |
 
 ### Choix techniques et justification
 
@@ -56,7 +55,7 @@ flowchart LR
 
 ## API
 
-Le contrat complet (routes, schémas, codes d’erreur) est dans [openapi.yaml](openapi.yaml).
+Springdoc expose la spécification de l’API générée depuis les contrôleurs et DTO sur `/v3/api-docs`.
 
 | Ressource | Route | Verbe | Réponse |
 | --- | --- | --- | --- |
@@ -85,7 +84,7 @@ Le contrat complet (routes, schémas, codes d’erreur) est dans [openapi.yaml](
 
 Sources dans [front/](front) : React, TypeScript, Tailwind et shadcn/ui. Trois écrans : **Contrats** (réservation, remise des clés, retour, récupération), **Véhicules** (ajout, panne avec confirmation, remise en service) et **Clients** (ajout).
 
-- Le client HTTP est **généré** depuis le contrat (`openapi-typescript` + `openapi-fetch`). Aucun type d’API n’est écrit à la main : si le contrat change, la compilation signale les écarts.
+- Le client HTTP est **généré** depuis Springdoc (`openapi-typescript` + `openapi-fetch`). Aucun type d’API n’est écrit à la main : si le contrat change, la compilation signale les écarts.
 - Le front propose l’action correspondant au statut, mais **l’API reste seule juge** : un refus est affiché avec le message renvoyé.
 - Le planning se recharge toutes les 20 secondes, seulement quand l’onglet est visible.
 
@@ -183,7 +182,7 @@ L’objet métier `Contrat` refuse lui-même les transitions absentes de ce diag
 | Retard si le véhicule n’est pas rendu à l’échéance | `ContratService.actualiserEcheances` + tâche planifiée | `ContratServiceTest.passeEnRetardApresLEcheance` | `conserveLaReservationSuivanteSiLeVehiculeEstRenduAvantSonDepart` |
 | Contrat suivant annulé si le retard bloque son départ | `ContratService.traiterRetard` | `ContratServiceTest.annuleLaReservationSuivanteBloqueeParLeRetard` | `annuleSeulementLesDepartsDejaBloquesParLeRetard`, `leRetourTraiteAussiLesDepartsManquesEntreDeuxVerifications` |
 | Cohérence des transitions | Garde-fous de `Contrat` | `ContratTest` | `creeEtClotureUnContratParLApi` (second retour refusé) |
-| API conforme au contrat | Contrôleurs REST + `GestionErreurs` | `ClientControllerTest`, `VehiculeControllerTest`, `ContratControllerTest`, `GestionErreursTest`, `ContratOpenApiTest` | Appels REST dans `LocationAutoIntegrationTest` |
+| API décrite par Springdoc | Contrôleurs REST + `GestionErreurs` | `ClientControllerTest`, `VehiculeControllerTest`, `ContratControllerTest` et `GestionErreursTest` | Appels REST dans `LocationAutoIntegrationTest` |
 
 ## Démarrage et démonstration
 
@@ -203,6 +202,21 @@ Le profil `demo` ajoute trois clients, quatre véhicules et six contrats au prem
 2. **Retard.** Au premier chargement, le retour de la Peugeot `DEMO-002` est prévu après cinq minutes et son départ suivant après dix minutes. Laissez passer les échéances : le planning se recharge seul et montre le retard, puis l’annulation. Le contrat de la Toyota `DEMO-003` est déjà en retard.
 3. **Panne.** Dans **Véhicules**, déclarez une panne sur un véhicule avec une location active et une réservation en attente. Vérifiez les annulations dans **Contrats**, enregistrez la récupération, puis remettez le véhicule en service.
 
+### Déployer la pile complète
+
+Depuis la racine, définissez `DB_PASSWORD` puis lancez :
+
+```sh
+./mvnw clean verify
+docker compose -f compose.prod.yml up -d --build --wait
+```
+
+Nginx sert le front et l’API sur `http://127.0.0.1:8088`. Le JAR contient le front publié. PostgreSQL conserve ses données dans un volume propre à cette pile. `HTTP_BIND` et `HTTP_PORT` règlent l’écoute de Nginx. Pour une exposition publique, prévoyez TLS et un contrôle d’accès en amont : l’API du TP est sans authentification.
+
+### Exporter le contrat Java
+
+Démarrez la nouvelle version du back, puis exécutez `pnpm run api:exporter` dans `front/` après installation des dépendances. La commande lit `/v3/api-docs.yaml` et génère les types utilisés par le client. `API_URL` permet de viser une autre instance. La suite d’intégration compare les routes générées aux contrôleurs.
+
 ### Reconstruire le front
 
 Le front publié est déjà dans `src/main/resources/static/index.html`. Après une modification dans `front/` (Node 18+ et pnpm requis) :
@@ -210,7 +224,7 @@ Le front publié est déjà dans `src/main/resources/static/index.html`. Après 
 ```sh
 cd front
 pnpm install
-pnpm run publier   # régénère le client depuis openapi.yaml, vérifie les types, compile et installe le fichier
+pnpm run publier   # régénère le client depuis springdoc, vérifie les types, compile et installe le fichier
 ```
 
 En développement, `pnpm dev` lance le front avec rechargement à chaud et redirige `/api` vers le back sur le port 3000.
@@ -240,6 +254,6 @@ Si `DB_PORT` change, alignez le port dans `DB_URL`. Pour arrêter PostgreSQL, ut
 | --- | --- |
 | Unitaires · métier | `ContratTest`, `ContratServiceTest`, `ClientServiceImplTest`, `ClientServiceValidantTest`, `VehiculeServiceImplTest`, `VehiculeServiceValidantTest`, `AnnulationSurPanneListenerTest`, `RecuperationsEnAttenteContratsTest`, `HorairesAgenceTest`, `VerificationEcheancesTest` |
 | Unitaires · infrastructure | `ClientMapperTest`, `VehiculeMapperTest`, `ContratMapperTest` |
-| Unitaires · interface REST | `ClientControllerTest`, `VehiculeControllerTest`, `ContratControllerTest`, `GestionErreursTest`, `ContratOpenApiTest` |
+| Unitaires · interface REST | `ClientControllerTest`, `VehiculeControllerTest`, `ContratControllerTest` et `GestionErreursTest` |
 | Intégration (Docker) | `LocationAutoIntegrationTest`, `DonneesDemoIntegrationTest` |
-| Front | `pnpm run publier` compile le front contre le client généré depuis le contrat |
+| Front | `pnpm run publier` compile le front contre le client généré depuis Springdoc |
