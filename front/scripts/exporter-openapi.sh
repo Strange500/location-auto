@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Depuis front/, exporter le document de l'instance Spring Boot démarrée.
+# Depuis front/, générer les types TypeScript depuis le back démarré.
 set -euo pipefail
-sortie=$(mktemp ../openapi.yaml.XXXXXX)
-trap 'rm -f "$sortie"' EXIT
-curl --fail --silent --show-error "${API_URL:-http://localhost:3000}/v3/api-docs.yaml" -o "$sortie"
-openapi-typescript "$sortie" -o src/api/schema.d.ts
-mv "$sortie" ../openapi.yaml
+document=$(mktemp)
+schema=$(mktemp src/api/schema.d.ts.XXXXXX)
+trap 'rm -f "$document" "$schema"' EXIT
+curl --fail --silent --show-error "${API_URL:-http://localhost:3000}/v3/api-docs.yaml" -o "$document"
+openapi-typescript "$document" -o "$schema"
+mv "$schema" src/api/schema.d.ts

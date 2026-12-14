@@ -2,7 +2,7 @@
 
 ## Organisation du code
 
-L’application est un monolithe Spring Boot qui expose une API REST sous `/api/v1`, décrite par [openapi.yaml](../openapi.yaml). Un front React séparé, compilé en un seul fichier, est servi comme page d’accueil par la même application. Il ne communique qu’avec l’API.
+L’application est un monolithe Spring Boot qui expose une API REST sous `/api/v1`, documentée par Springdoc depuis les contrôleurs et DTO. Un front React séparé, compilé en un seul fichier, est servi comme page d’accueil par la même application. Il ne communique qu’avec l’API.
 
 - `client`, `vehicule` et `contrat` regroupent les couches de chaque fonctionnalité : `web` (contrôleurs REST), `dto` (entrées validées et sorties), `service` (métier), `model` (modèle métier sans JPA) et `infrastructure` (entités JPA, repositories Spring Data, mappers et services d’accès BDD).
 - `contrat.listener` contient l’écouteur de l’événement de panne. `contrat.scheduling` déclenche le traitement des échéances.

@@ -1,13 +1,12 @@
 package fr.ecole.location;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
@@ -35,11 +34,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.yaml.snakeyaml.Yaml;
 
 import static fr.ecole.location.contrat.model.StatutContrat.ANNULE;
 import static fr.ecole.location.contrat.model.StatutContrat.EN_ATTENTE;
@@ -66,6 +66,7 @@ class LocationAutoIntegrationTest {
     private static final LocalDate NAISSANCE = LocalDate.of(1990, 3, 5);
     private static final LocalDate ACQUISITION = LocalDate.of(2024, 6, 3);
 
+    @Autowired private RequestMappingHandlerMapping routes;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ClientService clients;
     @Autowired private VehiculeService vehicules;
@@ -310,12 +311,26 @@ class LocationAutoIntegrationTest {
     }
 
     @Test
-    void leContratExporteCorrespondALaSpecificationSpringdoc() throws Exception {
-        String yaml = mvc.perform(get("/v3/api-docs.yaml"))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        Object attendu = new Yaml().load(Files.readString(Path.of("openapi.yaml")));
-        Object genere = new Yaml().load(yaml);
-        assertThat(genere).isEqualTo(attendu);
+    void lesRoutesExposeesCorrespondentALaSpecificationSpringdoc() throws Exception {
+        String document = mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        com.fasterxml.jackson.databind.JsonNode chemins = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(document).path("paths");
+        Set<String> routesDocumentees = new java.util.TreeSet<>();
+        chemins.fields().forEachRemaining(chemin -> chemin.getValue().fieldNames()
+                .forEachRemaining(verbe -> routesDocumentees.add(verbe.toUpperCase() + " " + chemin.getKey())));
+
+        Set<String> routesExposees = new java.util.TreeSet<>();
+        for (RequestMappingInfo info : routes.getHandlerMethods().keySet()) {
+            for (String chemin : info.getPathPatternsCondition().getPatternValues()) {
+                if (chemin.startsWith("/api/")) {
+                    info.getMethodsCondition().getMethods()
+                            .forEach(verbe -> routesExposees.add(verbe.name() + " " + chemin));
+                }
+            }
+        }
+        assertThat(routesDocumentees).isEqualTo(routesExposees);
     }
 
     private boolean tentative(CountDownLatch prets, CountDownLatch depart) throws InterruptedException {

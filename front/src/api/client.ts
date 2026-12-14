@@ -2,7 +2,7 @@ import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
 
 /**
- * Client HTTP typé, généré à partir de openapi.yaml (pnpm run api:generer).
+ * Client HTTP typé, généré depuis Springdoc (pnpm run api:exporter).
  * Aucun type d'API n'est écrit à la main : si le contrat change, la compilation signale les écarts.
  * baseUrl vide : le front est servi par la même application que l'API (même origine, pas de CORS).
  */
