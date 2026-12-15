@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - Slides.html
+      - index-slides.html
       - .github/workflows/slides.yml
   workflow_dispatch:
 
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
       - name: Préparer la présentation
-        run: install -Dm644 Slides.html _site/index.html
+        run: install -Dm644 index-slides.html _site/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

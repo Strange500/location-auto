@@ -22,4 +22,4 @@ Le front publié ([static/index.html](../src/main/resources/static/index.html)) 
 
 ## Présentation sur GitHub Pages
 
-Dans **Settings → Pages → Build and deployment**, sélectionner **GitHub Actions** comme source. Le [workflow de publication](../.github/workflows/slides.yml) publie uniquement [Slides.html](../Slides.html) sous le nom `index.html`. Il se lance à chaque push sur `main` qui modifie les slides ou le workflow, et à la demande depuis **Actions**.
+Dans **Settings → Pages → Build and deployment**, sélectionner **GitHub Actions** comme source. Le [workflow de publication](../.github/workflows/slides.yml) publie uniquement [index-slides.html](../index-slides.html) sous le nom `index.html`. Il se lance à chaque push sur `main` qui modifie les slides ou le workflow, et à la demande depuis **Actions**.

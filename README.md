@@ -1,6 +1,6 @@
 # Location Auto
 
-[Présentation du projet](https://strange500.github.io/location-auto/) · [Fichier HTML à ouvrir localement](Slides.html)
+[Présentation du projet](https://strange500.github.io/location-auto/) · [Fichier HTML à ouvrir localement](index-slides.html)
 
 Application de gestion des locations automobiles réalisée dans le cadre du TP. Un agent enregistre les clients et les véhicules, réserve un créneau, remet les clés et enregistre le retour. L’application suit aussi les retards, les pannes et leurs conséquences sur les contrats suivants.
 
