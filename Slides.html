@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Location Auto : oral d'architecture</title>
+<meta name="claude:search" content="Diaporama animé de 20 slides pour un oral d'architecture logicielle sur une application de location de voitures. On avance au clic ou aux flèches, chaque slide révèle ses éléments étape par étape et affiche des notes d'orateur avec la touche N. Fond aluminium, encre noire et accent orange, schémas animés des couches, du cycle de dépendances et de la machine à états.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* =========================================================
+   THÈME : changer ces variables change tout le diaporama
+   ========================================================= */
+:root{
+  --alu:#e9eaec; --alu2:#dcdee1; --ink:#111214; --mute:#5a5e66; --line:#b9bcc2;
+  --night:#141517; --night2:#1e2023; --nink:#eef0f2; --nmute:#9aa0a8;
+  --acc:#ff4f00; --acc-soft:rgba(255,79,0,.12); --bad:#d93a3a; --bad-soft:rgba(217,58,58,.10);
+  --e:cubic-bezier(.16,1,.3,1);
+  --display:'Geist',system-ui,sans-serif; --mono:'Geist Mono',ui-monospace,monospace;
+  --stage-bg:#0b0c0d; --slide-bg:var(--alu);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* =========================================================
+   SCÈNE FIXE 16:9 (viewport-base.css de frontend-slides)
+   ========================================================= */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg)}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg)}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg);transition:opacity .45s ease,visibility 0s linear .45s}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1;transition:opacity .45s ease}
+img,video,canvas,svg{max-width:100%;max-height:100%}
+@media print{html,body{width:1920px;height:auto;overflow:visible;background:#fff}.deck-viewport{position:static;overflow:visible}.deck-stage{position:static;width:auto;height:auto;transform:none!important}.slide{position:relative;visibility:visible!important;opacity:1!important;width:1920px;height:1080px;break-after:page}.deck-controls,.notes-panel,.progress{display:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* =========================================================
+   TYPOGRAPHIE ET MISE EN PAGE COMMUNES
+   ========================================================= */
+.slide{font-family:var(--display);color:var(--ink);padding:104px 128px 150px}
+.slide.dark{--slide-bg:var(--night);background:var(--night);color:var(--nink)}
+h1{font-size:132px;line-height:1;font-weight:700;letter-spacing:-.035em}
+h2{font-size:68px;line-height:1.05;font-weight:650;letter-spacing:-.025em;max-width:1500px}
+h3{font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
+p,li{font-size:30px;line-height:1.4}
+.lead{font-size:36px;line-height:1.35;color:var(--mute);max-width:1300px;margin-top:22px}
+.dark .lead{color:var(--nmute)}
+.mono{font-family:var(--mono);font-size:.86em;letter-spacing:-.01em}
+.small{font-size:24px;color:var(--mute)}
+.dark .small{color:var(--nmute)}
+.acc{color:var(--acc)}
+.body{margin-top:56px}
+
+/* Pied de slide (rempli par le script) */
+.foot{position:absolute;left:128px;right:128px;bottom:56px;display:flex;justify-content:space-between;align-items:center;font-size:22px;color:var(--mute)}
+.dark .foot{color:var(--nmute)}
+.foot .who{display:flex;gap:14px;align-items:center}
+.foot .who b{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--alu);font-weight:600;font-size:20px}
+.dark .foot .who b{background:var(--acc);color:var(--night)}
+
+/* =========================================================
+   ANIMATIONS
+   .r  = apparaît à l'arrivée de la slide (délai : --d)
+   .f  = apparaît au clic (étape : data-s)
+   ========================================================= */
+@keyframes up{from{opacity:0;transform:translateY(32px)}}
+@keyframes fadein{from{opacity:0}}
+@keyframes draw{from{stroke-dashoffset:1}}
+@keyframes grow{from{transform:scaleX(0)}}
+.slide.visible .r{animation:up .8s var(--e) both;animation-delay:var(--d,0s)}
+.slide.visible .rf{animation:fadein .8s ease both;animation-delay:var(--d,0s)}
+.f{opacity:0;transform:translateY(22px);transition:opacity .55s var(--e),transform .55s var(--e)}
+.f.fade{transform:none}
+.f.on{opacity:1;transform:none}
+.dr{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1s var(--e)}
+.on .dr,.dr.on{stroke-dashoffset:0}
+.slide.visible .dra{stroke-dasharray:1;animation:draw 1.1s var(--e) both;animation-delay:var(--d,0s)}
+/* Barré animé : l'alternative écartée se barre après l'apparition de la ligne */
+.x{position:relative;display:inline-block}
+.x::after{content:'';position:absolute;left:-6px;right:-6px;top:54%;height:4px;background:var(--bad);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--e) .55s}
+.on .x::after,.x.on::after{transform:scaleX(1)}
+.on .x{color:var(--mute)}
+
+/* =========================================================
+   SLIDE : COUVERTURE
+   ========================================================= */
+.cover{display:flex;flex-direction:column;justify-content:center;padding-top:60px}
+.cover h1 span{display:block}
+.cover .lead{font-size:40px;margin-top:36px}
+.cover .meta{margin-top:60px;display:flex;gap:48px;font-size:26px;color:var(--nmute)}
+.cover .meta b{color:var(--nink);font-weight:500}
+.scale{position:absolute;left:0;right:0;top:150px;height:60px}
+.scale .tick{position:absolute;top:0;width:2px;background:#3a3d42;height:22px}
+.scale .tick.big{height:40px;background:#5a5e66}
+.scale .needle{position:absolute;top:-10px;width:4px;height:70px;background:var(--acc);left:128px}
+.slide.visible .scale .needle{animation:sweep 2.4s var(--e) .3s both}
+@keyframes sweep{from{left:1920px;opacity:0}to{left:128px;opacity:1}}
+
+/* =========================================================
+   SLIDE : PLAN (une règle graduée en minutes)
+   ========================================================= */
+.ruler{margin-top:150px;position:relative}
+.ruler .bars{display:flex;height:260px;gap:8px}
+.ruler .seg{position:relative;border-radius:6px;padding:18px 18px;display:flex;flex-direction:column;justify-content:space-between;transform-origin:left;color:var(--ink)}
+.slide.visible .ruler .seg{animation:grow .9s var(--e) both;animation-delay:var(--d)}
+.seg.A{background:#c9ccd1}.seg.B{background:var(--ink);color:var(--alu)}.seg.C{background:var(--acc);color:#fff}
+.seg b{font-size:30px;font-weight:600;line-height:1.15}
+.seg span{font-family:var(--mono);font-size:24px;opacity:.8}
+.ruler .axis{display:flex;justify-content:space-between;margin-top:22px;font-family:var(--mono);font-size:26px;color:var(--mute)}
+.legend{display:flex;gap:64px;margin-top:110px;font-size:32px}
+.legend i{display:inline-block;width:26px;height:26px;border-radius:6px;vertical-align:-3px;margin-right:14px}
+
+/* =========================================================
+   SLIDE : LE BESOIN (3 notions reliées)
+   ========================================================= */
+.trio{display:grid;grid-template-columns:1fr 170px 1fr 170px 1fr;align-items:center;margin-top:60px}
+.card{background:#f6f6f7;border:2px solid var(--line);border-radius:14px;padding:30px 34px}
+.card.hot{border-color:var(--acc);background:#fff}
+.card h3{margin-bottom:14px}
+.card ul{list-style:none}
+.card li{font-size:24px;line-height:1.5;color:var(--mute);font-family:var(--mono)}
+.link{position:relative;height:4px;background:var(--ink);margin:0 10px}
+.link::after{content:'';position:absolute;right:-2px;top:-8px;border:10px solid transparent;border-left:14px solid var(--ink);border-right:0}
+.link.l::after{right:auto;left:-2px;border-left:0;border-right:14px solid var(--ink)}
+.link span{position:absolute;left:0;right:0;top:-46px;text-align:center;font-size:22px;color:var(--mute);font-family:var(--mono)}
+.slide.visible .link{animation:grow .7s var(--e) both;animation-delay:var(--d)}
+.link.l{transform-origin:right}
+.link{transform-origin:left}
+.rules{display:flex;flex-wrap:wrap;gap:16px;margin-top:70px}
+.chip{font-size:26px;padding:14px 24px;border-radius:100px;background:#fff;border:2px solid var(--line)}
+.chip b{font-weight:600}
+
+/* =========================================================
+   SLIDE : RÈGLES DANS LE TEMPS (pistes de planning)
+   ========================================================= */
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:64px;margin-top:56px}
+.lane h3{margin-bottom:8px}
+.lane .small{margin-bottom:64px}
+.track{position:relative;height:74px;border-bottom:2px solid var(--line);margin-bottom:22px}
+.track .lbl{position:absolute;left:0;top:22px;font-family:var(--mono);font-size:22px;color:var(--mute)}
+.bar{position:absolute;top:12px;height:50px;border-radius:8px;background:var(--ink);color:var(--alu);font-size:22px;display:flex;align-items:center;padding:0 16px;white-space:nowrap;transition:background .5s,color .5s,width .9s var(--e)}
+.bar.wait{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.bar .st{font-family:var(--mono);font-size:19px;margin-left:10px;opacity:.75}
+.mark{position:absolute;top:-30px;bottom:-10px;width:4px;background:var(--bad);opacity:0;transition:opacity .4s}
+.mark span{position:absolute;top:-34px;left:-60px;width:130px;text-align:center;font-size:21px;color:var(--bad);font-weight:600}
+.s1 .m1,.s2 .m1{opacity:1}
+.s1 .cx{background:var(--bad-soft);color:var(--bad);border-color:var(--bad);text-decoration:line-through}
+.s2 .late{width:58%!important;background:linear-gradient(90deg,var(--ink) 0 69%,var(--acc) 69%)}
+.s3 .cx2{background:var(--bad-soft);color:var(--bad);border:2px solid var(--bad);text-decoration:line-through}
+.endline{position:absolute;top:-6px;bottom:-6px;width:0;border-left:3px dashed var(--mute)}
+.endline span{position:absolute;top:-34px;left:-50px;width:100px;text-align:center;font-size:20px;color:var(--mute);font-family:var(--mono)}
+.res{margin-top:26px;font-size:26px}
+.res b{color:var(--bad)}
+
+/* =========================================================
+   SLIDES DE SECTION (fond nuit)
+   ========================================================= */
+.section{display:flex;flex-direction:column;justify-content:center}
+.section .who-big{font-family:var(--mono);font-size:28px;color:var(--acc);margin-bottom:40px}
+.section h2{font-size:120px;line-height:1;max-width:1600px;letter-spacing:-.04em}
+.section .lead{font-size:44px;margin-top:40px}
+
+/* =========================================================
+   SCHÉMAS SVG (couleurs partagées)
+   ========================================================= */
+svg text{font-family:var(--display)}
+.sv-box{fill:#f6f6f7;stroke:var(--line);stroke-width:2}
+.sv-ink{fill:var(--ink)}
+.sv-mute{fill:var(--mute)}
+.sv-acc{fill:var(--acc)}
+.sv-line{stroke:var(--ink);stroke-width:3;fill:none}
+.sv-accl{stroke:var(--acc);stroke-width:4;fill:none}
+.sv-bad{stroke:var(--bad);stroke-width:4;fill:none}
+.desc{transition:opacity .6s}
+.s1 .desc,.s2 .desc{opacity:.14}
+.gone{transition:opacity .6s}
+.s1 .gone,.s2 .gone,.s3 .gone{opacity:.15}
+
+/* =========================================================
+   SLIDE : POURQUOI UN MONOLITHE
+   ========================================================= */
+.equation{display:flex;align-items:center;gap:28px;margin-top:64px;flex-wrap:wrap}
+.equation .n{background:#fff;border:2px solid var(--line);border-radius:14px;padding:32px 40px;font-size:56px;font-weight:650}
+.equation .n small{display:block;font-size:26px;font-weight:400;color:var(--mute)}
+.equation .op{font-size:44px;color:var(--mute)}
+.equation .res{background:var(--ink);color:var(--alu);border-color:var(--ink);margin:0}
+.alts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px;margin-top:110px}
+.alt{border-top:4px solid var(--ink);padding-top:22px}
+.alt.keep{border-color:var(--acc)}
+.alt h3{font-size:42px;margin-bottom:16px}
+.alt p{font-size:30px;color:var(--mute);line-height:1.4}
+
+/* =========================================================
+   SLIDES : CHOIX D'INFRASTRUCTURE (tableau choisi / écarté)
+   ========================================================= */
+.choices{margin-top:60px;display:grid;grid-template-columns:600px 380px 1fr;column-gap:40px}
+.choices .hd{font-family:var(--mono);font-size:24px;color:var(--mute);padding-bottom:16px;border-bottom:2px solid var(--ink)}
+.row{display:contents}
+.row > div{padding:40px 0;border-bottom:1px solid var(--line);font-size:33px;line-height:1.35}
+.row .pick{font-weight:600;display:flex;gap:16px}
+.row .pick::before{content:'';flex:none;width:14px;height:14px;margin-top:12px;border-radius:50%;background:var(--acc)}
+.row .why{color:var(--mute);font-size:29px}
+.row > div{opacity:0;transform:translateY(16px);transition:opacity .5s var(--e),transform .5s var(--e)}
+.row.on > div{opacity:1;transform:none}
+
+/* =========================================================
+   SLIDE : CONTRACT-FIRST
+   ========================================================= */
+.contract{margin-top:30px}
+
+/* =========================================================
+   SLIDE : DÉCORATEUR (boîtes imbriquées)
+   ========================================================= */
+.deco{display:grid;grid-template-columns:900px 1fr;gap:80px;margin-top:56px;align-items:start}
+.call{display:flex;align-items:center;gap:20px;margin-bottom:24px;font-size:24px;color:var(--mute);font-family:var(--mono)}
+.call i{flex:1;height:3px;background:var(--ink);position:relative}
+.call i::after{content:'';position:absolute;right:-2px;top:-8px;border:9px solid transparent;border-left:14px solid var(--ink);border-right:0}
+.wrap{border:3px solid transparent;border-radius:18px;padding:30px;transition:border-color .6s,background .6s,padding .6s var(--e)}
+.wrap .wlbl{opacity:0;transition:opacity .5s .2s;margin-bottom:22px}
+.s1 .wrap,.s2 .wrap,.s3 .wrap{border-color:var(--acc);background:var(--acc-soft)}
+.s1 .wrap .wlbl,.s2 .wrap .wlbl,.s3 .wrap .wlbl{opacity:1}
+.wlbl h3{font-family:var(--mono);font-size:30px;font-weight:500}
+.wlbl p{font-size:24px;color:var(--mute)}
+.inner{background:#fff;border:2px solid var(--ink);border-radius:12px;padding:28px 30px}
+.inner h3{font-family:var(--mono);font-size:30px;font-weight:500}
+.inner p{font-size:24px;color:var(--mute)}
+.tag{display:inline-block;font-family:var(--mono);font-size:20px;padding:4px 12px;border-radius:6px;background:var(--ink);color:var(--alu);margin-top:12px}
+.wrap .tag{background:var(--acc);color:#fff}
+.side h3{margin-bottom:14px}
+.side p{font-size:27px;color:var(--mute);margin-bottom:30px}
+.side ul{list-style:none}
+.side li{font-size:26px;padding:12px 0;border-top:1px solid var(--line)}
+
+/* =========================================================
+   SLIDE : SÉPARATION DTO / MÉTIER / ENTITÉ + ERREURS
+   ========================================================= */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:90px;margin-top:56px}
+.chain{display:flex;flex-direction:column;gap:0}
+.chain .node{border:2px solid var(--line);background:#fff;border-radius:12px;padding:20px 26px}
+.chain .node.core{border-color:var(--acc);border-width:3px}
+.chain .node b{font-family:var(--mono);font-weight:500;font-size:28px}
+.chain .node p{font-size:23px;color:var(--mute)}
+.chain .via{font-family:var(--mono);font-size:21px;color:var(--mute);padding:10px 0 10px 30px;border-left:3px solid var(--ink);margin-left:34px}
+.tree .root{font-family:var(--mono);font-size:28px;background:var(--ink);color:var(--alu);padding:18px 24px;border-radius:12px;display:inline-block}
+.tree .kids{margin-left:34px;border-left:3px solid var(--ink);padding-left:30px;margin-top:0}
+.tree .kid{display:flex;align-items:center;gap:22px;padding:16px 0;position:relative}
+.tree .kid::before{content:'';position:absolute;left:-30px;top:50%;width:24px;border-top:3px solid var(--ink)}
+.tree .code{font-family:var(--mono);font-size:30px;font-weight:500;width:76px;text-align:center;padding:8px 0;border-radius:8px;background:var(--acc);color:#fff}
+.tree .kid span{font-family:var(--mono);font-size:24px}
+.tree .kid em{font-style:normal;font-size:22px;color:var(--mute);display:block;font-family:var(--display)}
+.gest{margin-top:26px;font-size:25px;color:var(--mute)}
+.gest code{font-family:var(--mono);color:var(--ink)}
+
+/* =========================================================
+   SLIDE : FIABILITÉ ET TESTS
+   ========================================================= */
+.lock .track{height:80px}
+.lock .bar{top:14px}
+.lock .bar.b2{background:#fff;color:var(--ink);border:2px dashed var(--mute)}
+.s2 .lock .bar.b2{background:var(--bad-soft);border:2px solid var(--bad);color:var(--bad)}
+.pyr{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:20px}
+.pyr div{height:120px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:var(--alu);background:var(--ink)}
+.pyr .p1{width:330px;clip-path:polygon(22% 0,78% 0,100% 100%,0 100%);background:var(--acc);color:#fff}
+.pyr .p2{width:560px;clip-path:polygon(12% 0,88% 0,100% 100%,0 100%);background:#4a4e55}
+.pyr .p3{width:780px;clip-path:polygon(9% 0,91% 0,100% 100%,0 100%)}
+.pyr b{font-size:26px;font-weight:600}
+.pyr span{font-size:20px;opacity:.85;font-family:var(--mono)}
+
+/* =========================================================
+   SLIDE : ÉCO-CONCEPTION (grands chiffres)
+   ========================================================= */
+.eco{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:60px}
+.eco .col{border-top:4px solid var(--ink);padding-top:26px}
+.eco .k{font-family:var(--mono);font-size:22px;color:var(--mute)}
+.eco .big{font-size:110px;font-weight:700;letter-spacing:-.04em;line-height:1;margin:22px 0 10px;color:var(--ink)}
+.eco .big small{font-size:44px;font-weight:600;letter-spacing:-.01em}
+.eco .big.acc{color:var(--acc)}
+.eco p{font-size:26px;color:var(--mute);line-height:1.35}
+.eco ul{list-style:none;margin-top:24px}
+.eco li{font-size:24px;padding:10px 0;border-top:1px solid var(--line)}
+.honest{margin-top:44px;font-size:26px;padding:20px 26px;border-left:6px solid var(--acc);background:#fff;border-radius:0 10px 10px 0;max-width:1300px}
+
+/* =========================================================
+   SLIDE : LIMITES
+   ========================================================= */
+.limits{margin-top:50px;display:grid;grid-template-columns:1fr 90px 1fr;row-gap:0}
+.limits .l,.limits .arrow,.limits .p{padding:34px 0;border-bottom:1px solid var(--line);font-size:33px;display:flex;align-items:center}
+.limits .arrow{justify-content:center;color:var(--acc);font-size:34px}
+.limits .p{color:var(--mute)}
+.limits .hd{font-family:var(--mono);font-size:22px;color:var(--mute);padding-bottom:14px;border-bottom:2px solid var(--ink)}
+
+/* =========================================================
+   SLIDE : CONCLUSION
+   ========================================================= */
+.closing{display:flex;flex-direction:column;justify-content:center}
+.closing h2{font-size:104px;line-height:1.02;max-width:1600px;letter-spacing:-.04em}
+.take{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:80px}
+.take div{border-top:4px solid var(--acc);padding-top:22px}
+.take b{display:block;font-size:40px;font-weight:600;margin-bottom:12px}
+.take span{font-size:30px;color:var(--nmute)}
+.q{margin-top:90px;font-size:40px;color:var(--nmute)}
+.q b{color:var(--nink);font-weight:600}
+
+/* =========================================================
+   CONTRÔLES (hors de la scène) : progression, compteur, notes
+   ========================================================= */
+.progress{position:fixed;left:0;top:0;height:4px;background:var(--acc);width:0;z-index:1000;transition:width .4s var(--e)}
+.deck-controls{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:1000;display:flex;gap:8px;align-items:center;font:13px/1 var(--display);color:#c8ccd2;background:rgba(20,21,23,.78);padding:6px 8px;border-radius:100px;opacity:.0;transition:opacity .3s}
+body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
+.deck-controls button{font:inherit;color:inherit;background:transparent;border:0;border-radius:100px;min-width:36px;height:32px;padding:0 12px;cursor:pointer}
+.deck-controls button:hover,.deck-controls button:focus-visible{background:rgba(255,255,255,.12);outline:none}
+.deck-controls .count{padding:0 8px;font-variant-numeric:tabular-nums}
+.notes-panel{position:fixed;left:16px;right:16px;bottom:60px;max-height:42vh;overflow:auto;z-index:999;background:rgba(17,18,20,.95);color:#e8eaed;border:1px solid #33363b;border-radius:12px;padding:18px 22px;font:16px/1.55 var(--display);display:none}
+.notes-panel.open{display:block}
+.notes-panel h4{font-size:13px;font-weight:500;color:#ff8a52;margin-bottom:8px}
+.notes-panel li{font-size:16px;margin-left:18px}
+.slide aside.notes{display:none}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- =====================================================
+     1. COUVERTURE
+     ===================================================== -->
+<section class="slide dark cover active" data-who="A" data-part="Introduction">
+  <div class="scale" id="scale"><div class="needle"></div></div>
+  <h1 class="r" style="--d:.2s"><span>Location Auto</span><span class="acc">une architecture proportionnée</span></h1>
+  <p class="lead r" style="--d:.45s">Comment et pourquoi nous avons construit notre application de gestion des locations automobiles.</p>
+  <div class="meta r" style="--d:.7s"><span><b>Orateur A</b> · <b>Orateur B</b> · <b>Orateur C</b></span><span>Architectures logicielles et éco-conception</span><span>Décembre 2026</span></div>
+  <aside class="notes">
+    <li>Se présenter tous les trois (remplacer « Orateur A/B/C » par vos prénoms).</li>
+    <li>Annoncer la promesse : on montre comment on a construit l'appli, et surtout pourquoi.</li>
+  </aside>
+</section>
+
+<!-- =====================================================
+     2. PLAN DE L'ORAL (règle graduée)
+     ===================================================== -->
+<section class="slide" data-who="A" data-part="Introduction">
+  <h2 class="r">11 minutes, 7 parties, 3 voix</h2>
+  <div class="ruler">
+    <div class="bars">
+      <div class="seg A" style="flex:45;--d:.1s"><b>Besoin</b><span>0:45</span></div>
+      <div class="seg A" style="flex:120;--d:.2s"><b>Architecture globale</b><span>2:00</span></div>
+      <div class="seg B" style="flex:165;--d:.3s"><b>Infrastructure</b><span>2:45</span></div>
+      <div class="seg C" style="flex:180;--d:.4s"><b>Patterns</b><span>3:00</span></div>
+      <div class="seg C" style="flex:45;--d:.5s"><b>Tests</b><span>0:45</span></div>
+      <div class="seg B" style="flex:75;--d:.6s"><b>Éco</b><span>1:15</span></div>
+      <div class="seg A" style="flex:45;--d:.7s"><b>Fin</b><span>0:45</span></div>
+    </div>
+    <div class="axis r rf" style="--d:.8s"><span>0 min</span><span>5 min</span><span>11 min 15</span></div>
+  </div>
+  <div class="legend r" style="--d:.9s"><span><i style="background:#c9ccd1"></i>Orateur A · 3 min 30</span><span><i style="background:var(--ink)"></i>Orateur B · 4 min</span><span><i style="background:var(--acc)"></i>Orateur C · 3 min 45</span></div>
+  <aside class="notes"><li>Slide de transition : 10 secondes maximum.</li><li>Chaque partie est proportionnelle à son temps de parole.</li></aside>
+</section>
+
+<!-- =====================================================
+     3. LE BESOIN
+     ===================================================== -->
+<section class="slide" data-who="A" data-part="Introduction">
+  <h2 class="r">Trois notions, reliées par le contrat</h2>
+  <div class="trio">
+    <div class="card r" style="--d:.15s"><h3>Client</h3><ul><li>nom, prénom</li><li>date de naissance</li><li>numéro de permis</li><li>adresse</li></ul></div>
+    <div class="link l" style="--d:.9s"><span>1 client</span></div>
+    <div class="card hot r" style="--d:.35s"><h3>Contrat</h3><ul><li>id</li><li>début, fin</li><li>état : en attente, en cours,</li><li>terminé, en retard, annulé</li></ul></div>
+    <div class="link" style="--d:1.05s"><span>1 véhicule</span></div>
+    <div class="card r" style="--d:.55s"><h3>Véhicule</h3><ul><li>marque, modèle, couleur</li><li>immatriculation</li><li>date d'acquisition</li><li>état : disponible, loué, en panne</li></ul></div>
+  </div>
+  <div class="rules">
+    <span class="chip f" data-s="1"><b>Client unique</b> : nom + prénom + naissance</span>
+    <span class="chip f" data-s="1"><b>Permis</b> unique</span>
+    <span class="chip f" data-s="1"><b>Immatriculation</b> unique</span>
+    <span class="chip f" data-s="2"><b>Un véhicule</b> = un seul client par période</span>
+    <span class="chip f" data-s="2"><b>En panne</b> = non louable</span>
+  </div>
+  <aside class="notes"><li>Le sujet : un back de gestion de locations.</li><li>Clic 1 : les trois règles d'unicité.</li><li>Clic 2 : un véhicule n'a qu'un client par période ; un véhicule en panne n'est pas louable.</li></aside>
+</section>
+
+<!-- =====================================================
+     4. RÈGLES DANS LE TEMPS
+     ===================================================== -->
+<section class="slide" data-who="A" data-part="Introduction" data-max="3">
+  <h2 class="r">Le temps qui passe change l'état des contrats</h2>
+  <div class="lanes">
+    <div class="lane r" style="--d:.2s">
+      <h3>Une panne annule les réservations</h3>
+      <p class="small">Planning d'un véhicule</p>
+      <div class="track"><span class="lbl">en cours</span><div class="bar" style="left:22%;width:30%">Contrat 1</div>
+        <div class="mark m1" style="left:38%"><span>panne</span></div></div>
+      <div class="track"><span class="lbl">réservé</span><div class="bar wait cx" style="left:58%;width:20%">Contrat 2</div></div>
+      <div class="track"><span class="lbl">réservé</span><div class="bar wait cx" style="left:80%;width:20%">Contrat 3</div></div>
+      <p class="res f" data-s="1">Les contrats en attente passent à <b>annulé</b>, automatiquement.</p>
+    </div>
+    <div class="lane r" style="--d:.35s">
+      <h3>Un retard peut annuler le suivant</h3>
+      <p class="small">Planning d'un véhicule</p>
+      <div class="track"><span class="lbl">contrat 1</span><div class="bar late" style="left:22%;width:40%">Contrat 1</div>
+        <div class="endline" style="left:62%"><span>fin</span></div></div>
+      <div class="track"><span class="lbl">contrat 2</span><div class="bar wait cx2" style="left:64%;width:30%">Contrat 2</div></div>
+      <p class="res f" data-s="2">Contrat 1 non rendu à l'échéance : <b>en retard</b>.</p>
+      <p class="res f" data-s="3">Véhicule encore absent au départ du contrat 2 : <b>annulé</b>.</p>
+    </div>
+  </div>
+  <aside class="notes"><li>Clic 1 : la panne tombe, les contrats en attente du véhicule sont annulés.</li><li>Clic 2 : le contrat 1 dépasse sa fin, il passe en retard.</li><li>Clic 3 : si le véhicule n'est toujours pas là à l'heure de départ du contrat 2, celui-ci est annulé.</li><li>Ce sont les règles les plus intéressantes à architecturer.</li></aside>
+</section>
+
+<!-- =====================================================
+     5. SECTION : ARCHITECTURE GLOBALE
+     ===================================================== -->
+<section class="slide dark section" data-who="A" data-part="Architecture globale">
+  <p class="who-big r">Orateur A · Architecture globale</p>
+  <h2 class="r" style="--d:.15s">Un monolithe modulaire</h2>
+  <p class="lead r" style="--d:.35s">Découpé en couches, puis par fonctionnalité.</p>
+  <aside class="notes"><li>Transition : une phrase, puis slide suivante.</li></aside>
+</section>
+
+<!-- =====================================================
+     6. SCHÉMA EN COUCHES
+     ===================================================== -->
+<section class="slide" data-who="A" data-part="Architecture globale" data-max="2">
+  <h2 class="r">Quatre couches, quatre fonctionnalités</h2>
+  <svg class="body" viewBox="0 0 1664 640" width="1664" height="640" role="img" aria-label="Schéma en couches de l'application">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#111214"/></marker>
+      <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff4f00"/></marker></defs>
+    <!-- couches (apparition échelonnée) -->
+    <g class="r" style="--d:.15s"><rect x="0" y="0" width="1664" height="84" rx="12" class="sv-box"/><text x="30" y="52" font-size="30" font-weight="600" class="sv-ink">Front React</text><text class="desc sv-mute" x="410" y="52" font-size="26">un seul fichier HTML, servi par Spring Boot</text></g>
+    <g class="r" style="--d:.3s"><path d="M120 88 V126" class="sv-line" marker-end="url(#ar)"/><text x="140" y="116" font-size="22" class="sv-mute" font-family="Geist Mono">JSON · /api/v1</text></g>
+    <g class="r" style="--d:.4s"><rect x="0" y="130" width="1664" height="100" rx="12" class="sv-box"/><text x="30" y="190" font-size="30" font-weight="600" class="sv-ink">Interface REST</text><text class="desc sv-mute" x="410" y="190" font-size="26">contrôleurs · DTO · GestionErreurs</text></g>
+    <g class="r" style="--d:.55s"><rect x="0" y="250" width="1664" height="100" rx="12" class="sv-box" style="stroke:#ff4f00;stroke-width:3"/><text x="30" y="310" font-size="30" font-weight="600" class="sv-ink">Métier</text><text class="desc sv-mute" x="410" y="310" font-size="26">services · décorateurs · modèle sans JPA · écouteur de panne · tâche planifiée</text></g>
+    <g class="r" style="--d:.7s"><rect x="0" y="370" width="1664" height="100" rx="12" class="sv-box"/><text x="30" y="430" font-size="30" font-weight="600" class="sv-ink">Infrastructure</text><text class="desc sv-mute" x="410" y="430" font-size="26">accès base (*Bdd) · mappers · entités JPA · repositories</text></g>
+    <g class="r" style="--d:.85s"><rect x="0" y="490" width="1664" height="84" rx="12" fill="#111214"/><text x="30" y="542" font-size="30" font-weight="600" fill="#e9eaec">PostgreSQL 17</text><text class="desc" x="410" y="542" font-size="26" fill="#9aa0a8">schéma versionné par Flyway</text></g>
+    <!-- étape 2 : découpage vertical par fonctionnalité -->
+    <g class="f fade" data-s="1">
+      <rect x="410" y="122" width="290" height="356" rx="14" fill="rgba(255,79,0,.07)" stroke="#ff4f00" stroke-width="3" stroke-dasharray="10 8"/>
+      <rect x="728" y="122" width="290" height="356" rx="14" fill="rgba(255,79,0,.07)" stroke="#ff4f00" stroke-width="3" stroke-dasharray="10 8"/>
+      <rect x="1046" y="122" width="290" height="356" rx="14" fill="rgba(255,79,0,.07)" stroke="#ff4f00" stroke-width="3" stroke-dasharray="10 8"/>
+      <rect x="1364" y="122" width="290" height="356" rx="14" fill="rgba(17,18,20,.04)" stroke="#5a5e66" stroke-width="3" stroke-dasharray="10 8"/>
+      <text x="555" y="205" text-anchor="middle" font-size="32" font-weight="600" font-family="Geist Mono" class="sv-ink">client</text>
+      <text x="873" y="205" text-anchor="middle" font-size="32" font-weight="600" font-family="Geist Mono" class="sv-ink">vehicule</text>
+      <text x="1191" y="205" text-anchor="middle" font-size="32" font-weight="600" font-family="Geist Mono" class="sv-ink">contrat</text>
+      <text x="1509" y="205" text-anchor="middle" font-size="32" font-weight="600" font-family="Geist Mono" class="sv-mute">commun</text>
+      <text x="1509" y="238" text-anchor="middle" font-size="20" class="sv-mute">exceptions, erreurs</text>
+    </g>
+    <!-- étape 3 : sens des dépendances -->
+    <g class="f fade" data-s="2">
+      <path d="M1060 312 H890" class="sv-accl" marker-end="url(#ara)"/>
+      <path d="M1100 330 C 1000 400, 700 400, 590 330" class="sv-accl" marker-end="url(#ara)"/>
+      <text x="975" y="296" text-anchor="middle" font-size="22" font-weight="600" class="sv-acc">dépend de</text>
+    </g>
+  </svg>
+  <p class="small f" data-s="2" style="margin-top:6px;font-size:26px"><b style="color:var(--ink)">contrat</b> dépend de <b style="color:var(--ink)">vehicule</b> et <b style="color:var(--ink)">client</b>, jamais l'inverse. Le modèle métier ne dépend ni de JPA ni de Spring.</p>
+  <aside class="notes"><li>Arrivée : les couches se construisent de haut en bas.</li><li>Clic 1 : le découpage vertical par fonctionnalité, chaque package contient web, dto, service, model, infrastructure.</li><li>Clic 2 : la règle de dépendance, contrat → vehicule/client, jamais l'inverse.</li></aside>
+</section>
+
+<!-- =====================================================
+     7. POURQUOI UN MONOLITHE
+     ===================================================== -->
+<section class="slide" data-who="A" data-part="Architecture globale">
+  <h2 class="r">Pourquoi un seul processus suffit</h2>
+  <div class="equation">
+    <div class="n r" style="--d:.15s">3 <small>notions</small></div><span class="op r" style="--d:.2s">+</span>
+    <div class="n r" style="--d:.25s">1 <small>base</small></div><span class="op r" style="--d:.3s">+</span>
+    <div class="n r" style="--d:.35s">1 <small>équipe</small></div><span class="op r" style="--d:.45s">→</span>
+    <div class="n res r" style="--d:.55s">1 transaction <small style="color:#b9bcc2">par opération métier</small></div>
+  </div>
+  <div class="alts">
+    <div class="alt f" data-s="1"><h3><span class="x">Microservices</span></h3><p>Transactions distribuées, réseau, plusieurs déploiements, sans aucun besoin.</p></div>
+    <div class="alt f" data-s="2"><h3><span class="x">Hexagonal complet</span></h3><p>Trop d'interfaces pour un périmètre de trois notions.</p></div>
+    <div class="alt keep f" data-s="3"><h3>Ce qu'on garde</h3><p>Un métier indépendant de JPA et une inversion de dépendance ciblée, là où elle sert.</p></div>
+  </div>
+  <aside class="notes"><li>Exemple concret : une panne et ses annulations tiennent dans une seule transaction.</li><li>Clic 1 et 2 : les alternatives écartées se barrent.</li><li>Clic 3 : on a gardé les bénéfices utiles de l'hexagonal sans son coût.</li></aside>
+</section>
+
+<!-- =====================================================
+     8. SECTION : INFRASTRUCTURE
+     ===================================================== -->
+<section class="slide dark section" data-who="B" data-part="Infrastructure">
+  <p class="who-big r">Orateur B · Choix d'infrastructure</p>
+  <h2 class="r" style="--d:.15s">Le minimum qui garantit l'essentiel</h2>
+  <p class="lead r" style="--d:.35s">Chaque choix, et l'alternative qu'on a écartée.</p>
+  <aside class="notes"><li>Transition vers l'orateur B.</li></aside>
+</section>
+
+<!-- =====================================================
+     9. CHOIX D'INFRA (1/2)
+     ===================================================== -->
+<section class="slide" data-who="B" data-part="Infrastructure">
+  <h2 class="r">Données et environnement</h2>
+  <div class="choices">
+    <div class="hd r" style="--d:.1s">Choisi</div><div class="hd r" style="--d:.1s">Écarté</div><div class="hd r" style="--d:.1s">Parce que</div>
+    <div class="row f" data-s="1"><div class="pick">PostgreSQL + Flyway</div><div><span class="x">H2, MongoDB</span></div><div class="why">Contraintes SQL (unicités, CHECK, index unique partiel) = filet de sécurité derrière le métier. Schéma versionné.</div></div>
+    <div class="row f" data-s="2"><div class="pick">Docker Compose pour la base seule</div><div><span class="x">Tout conteneuriser</span></div><div class="why">Le même environnement pour tout le groupe, en une commande.</div></div>
+    <div class="row f" data-s="3"><div class="pick">Événements Spring en mémoire</div><div><span class="x">Kafka, RabbitMQ</span></div><div class="why">Un seul événement interne, synchrone et transactionnel : un broker n'apporte rien.</div></div>
+  </div>
+  <aside class="notes"><li>Un clic par ligne ; l'alternative écartée se barre toute seule.</li><li>Index unique partiel : « un seul contrat actif par véhicule ».</li><li>Hibernate valide le schéma au démarrage (ddl-auto: validate).</li></aside>
+</section>
+
+<!-- =====================================================
+     10. CHOIX D'INFRA (2/2)
+     ===================================================== -->
+<section class="slide" data-who="B" data-part="Infrastructure">
+  <h2 class="r">API, front et temps</h2>
+  <div class="choices">
+    <div class="hd r" style="--d:.1s">Choisi</div><div class="hd r" style="--d:.1s">Écarté</div><div class="hd r" style="--d:.1s">Parce que</div>
+    <div class="row f" data-s="1"><div class="pick">API REST versionnée /api/v1</div><div><span class="x">Pages Thymeleaf</span></div><div class="why">Le sujet demande un back. Le front ne passe que par l'API.</div></div>
+    <div class="row f" data-s="2"><div class="pick">Front React en un seul fichier, servi par Spring Boot</div><div><span class="x">Un 2ᵉ serveur</span></div><div class="why">Même origine : ni CORS, ni second serveur à lancer.</div></div>
+    <div class="row f" data-s="3"><div class="pick">Clock injectée</div><div><span class="x">Instant.now() partout</span></div><div class="why">Les tests de retard deviennent déterministes.</div></div>
+  </div>
+  <aside class="notes"><li>Thymeleaf était un front : hors sujet, on l'a retiré.</li><li>npm n'est nécessaire que pour reconstruire le front, pas pour lancer l'appli.</li><li>Instants stockés en UTC, affichés dans le fuseau de l'agence (HorairesAgence).</li></aside>
+</section>
+
+<!-- =====================================================
+     11. CONTRACT-FIRST
+     ===================================================== -->
+<section class="slide" data-who="B" data-part="Infrastructure" data-max="3">
+  <h2 class="r">Le contrat d'API est écrit avant le code</h2>
+  <svg class="contract" viewBox="0 0 1664 560" width="1664" height="560" role="img" aria-label="openapi.yaml guide le front et le back">
+    <defs><marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff4f00"/></marker></defs>
+    <g class="r" style="--d:.2s"><rect x="632" y="190" width="400" height="140" rx="16" fill="#111214"/><text x="832" y="252" text-anchor="middle" font-size="36" font-weight="600" font-family="Geist Mono" fill="#e9eaec">openapi.yaml</text><text x="832" y="294" text-anchor="middle" font-size="22" fill="#9aa0a8">source unique de vérité</text></g>
+    <g class="f fade" data-s="1">
+      <path d="M632 260 H330" class="sv-accl dr" pathLength="1" marker-end="url(#arb)"/>
+      <circle r="9" fill="#ff4f00"><animateMotion dur="1.8s" repeatCount="indefinite" path="M632 260 H330"/></circle>
+      <rect x="0" y="150" width="320" height="220" rx="16" class="sv-box"/>
+      <text x="30" y="205" font-size="30" font-weight="600" class="sv-ink">Front</text>
+      <text x="30" y="250" font-size="22" class="sv-mute">client TypeScript généré</text>
+      <text x="30" y="282" font-size="20" class="sv-mute" font-family="Geist Mono">openapi-typescript</text>
+      <text x="30" y="310" font-size="20" class="sv-mute" font-family="Geist Mono">openapi-fetch</text>
+      <text x="30" y="346" font-size="22" class="sv-ink">aucun type écrit à la main</text>
+    </g>
+    <g class="f fade" data-s="2">
+      <path d="M1032 260 H1334" class="sv-accl dr" pathLength="1" marker-end="url(#arb)"/>
+      <circle r="9" fill="#ff4f00"><animateMotion dur="1.8s" repeatCount="indefinite" path="M1032 260 H1334"/></circle>
+      <rect x="1344" y="150" width="320" height="220" rx="16" class="sv-box"/>
+      <text x="1374" y="205" font-size="30" font-weight="600" class="sv-ink">Back</text>
+      <text x="1374" y="250" font-size="22" class="sv-mute">test de conformité</text>
+      <text x="1374" y="282" font-size="20" class="sv-mute" font-family="Geist Mono">ContratOpenApiTest</text>
+      <text x="1374" y="330" font-size="22" class="sv-ink">routes exposées</text>
+      <text x="1374" y="356" font-size="22" class="sv-ink">= routes du contrat</text>
+    </g>
+    <g class="f" data-s="3">
+      <text x="832" y="440" text-anchor="middle" font-size="28" class="sv-ink">Un écart entre front, back et contrat casse la compilation ou un test.</text>
+      <text x="832" y="490" text-anchor="middle" font-size="24" class="sv-mute">springdoc écarté : le contrat suivrait le code au lieu de le guider.</text>
+    </g>
+  </svg>
+  <aside class="notes"><li>Clic 1 : le front génère son client à partir du contrat.</li><li>Clic 2 : côté back, un test vérifie que les routes Spring = les routes du contrat.</li><li>Clic 3 : pourquoi pas springdoc.</li><li>Pas d'authentification : déclaré explicitement dans le contrat (security: []).</li></aside>
+</section>
+
+<!-- =====================================================
+     12. SECTION : PATTERNS
+     ===================================================== -->
+<section class="slide dark section" data-who="C" data-part="Patterns">
+  <p class="who-big r">Orateur C · Choix de conception</p>
+  <h2 class="r" style="--d:.15s">Chaque pattern règle un problème précis</h2>
+  <p class="lead r" style="--d:.35s">Décorateur, Observer, inversion de dépendance, machine à états.</p>
+  <aside class="notes"><li>Transition vers l'orateur C.</li></aside>
+</section>
+
+<!-- =====================================================
+     13. DÉCORATEUR
+     ===================================================== -->
+<section class="slide" data-who="C" data-part="Patterns" data-max="3">
+  <h2 class="r">Décorateur : l'unicité sans toucher au service</h2>
+  <div class="deco">
+    <div class="r" style="--d:.2s">
+      <div class="call">contrôleur <i></i> ClientService</div>
+      <div class="wrap">
+        <div class="wlbl"><h3>ClientServiceValidant</h3><p>vérifie l'unicité (identité, permis), puis délègue</p><span class="tag">@Primary</span></div>
+        <div class="inner"><h3>ClientServiceImpl</h3><p>la logique métier, inchangée</p><span class="tag">@Qualifier</span></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="f" data-s="2"><h3>Composition, pas héritage</h3><p>La correction du TD fait <span class="mono">ClientsServiceValidator extends ClientsService</span>. Nous enveloppons le service derrière une interface : principe ouvert/fermé.</p></div>
+      <div class="f" data-s="3"><h3>Pièges évités</h3><ul><li>Auto-injection : <span class="mono">@Qualifier</span></li><li>Transaction sur le décorateur</li><li>Permis normalisé avant la vérification</li></ul></div>
+    </div>
+  </div>
+  <aside class="notes"><li>Arrivée : le service seul.</li><li>Clic 1 : le décorateur l'enveloppe.</li><li>Clic 2 : écart assumé avec la correction du TD.</li><li>Clic 3 : les pièges évités. Même chose pour VehiculeServiceValidant.</li></aside>
+</section>
+
+<!-- =====================================================
+     14. CYCLE CASSÉ : OBSERVER + INVERSION DE DÉPENDANCE
+     ===================================================== -->
+<section class="slide" data-who="C" data-part="Patterns" data-max="3">
+  <h2 class="r">Casser le cycle vehicule ↔ contrat</h2>
+  <svg class="body" style="margin-top:36px" viewBox="0 0 1664 640" width="1664" height="640" role="img" aria-label="Le cycle de dépendances remplacé par un événement et une interface">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d93a3a"/></marker>
+      <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#111214"/></marker>
+      <marker id="aro" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff4f00"/></marker>
+      <marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M0 0L12 6L0 12z" fill="#e9eaec" stroke="#111214" stroke-width="1.5"/></marker>
+    </defs>
+    <!-- packages -->
+    <g class="r" style="--d:.15s"><rect x="40" y="40" width="600" height="580" rx="18" fill="none" stroke="#111214" stroke-width="3"/><text x="70" y="90" font-size="34" font-weight="600" font-family="Geist Mono" class="sv-ink">vehicule</text></g>
+    <g class="r" style="--d:.3s"><rect x="1024" y="40" width="600" height="580" rx="18" fill="none" stroke="#111214" stroke-width="3"/><text x="1054" y="90" font-size="34" font-weight="600" font-family="Geist Mono" class="sv-ink">contrat</text></g>
+    <!-- le problème : vehicule appelait contrat -->
+    <g class="gone r" style="--d:.6s">
+      <path d="M640 140 H1014" class="sv-bad" marker-end="url(#arr)"/>
+      <text x="832" y="98" text-anchor="middle" font-size="22" fill="#d93a3a" font-weight="600">VehiculeController</text><text x="832" y="124" text-anchor="middle" font-size="22" fill="#d93a3a" font-weight="600">appelait ContratService</text>
+    </g>
+    <g class="r" style="--d:.75s">
+      <path d="M1024 570 H650" class="sv-line" marker-end="url(#arg)"/>
+      <text x="832" y="552" text-anchor="middle" font-size="22" class="sv-mute">dépendance normale</text>
+    </g>
+    <!-- étape 2 : l'événement -->
+    <g class="f fade" data-s="2">
+      <rect x="80" y="210" width="520" height="110" rx="12" class="sv-box"/>
+      <text x="110" y="256" font-size="26" font-weight="600" font-family="Geist Mono" class="sv-ink">VehiculeServiceImpl</text>
+      <text x="110" y="294" font-size="22" class="sv-mute">declarerPanne() publie l'événement</text>
+      <rect x="1064" y="210" width="520" height="110" rx="12" class="sv-box" style="stroke:#ff4f00;stroke-width:3"/>
+      <text x="1094" y="256" font-size="26" font-weight="600" font-family="Geist Mono" class="sv-ink">AnnulationSurPanneListener</text>
+      <text x="1094" y="294" font-size="22" class="sv-mute">annule les contrats concernés</text>
+      <path d="M600 265 H1054" class="sv-accl" stroke-dasharray="12 8" marker-end="url(#aro)"/>
+      <circle r="10" fill="#ff4f00"><animateMotion dur="1.6s" repeatCount="indefinite" path="M600 265 H1054"/></circle>
+      <text x="832" y="246" text-anchor="middle" font-size="22" font-weight="600" font-family="Geist Mono" class="sv-acc">VehiculeEnPanneEvent</text>
+      <text x="832" y="300" text-anchor="middle" font-size="20" class="sv-mute">synchrone · MANDATORY</text>
+      <text x="832" y="326" text-anchor="middle" font-size="20" class="sv-mute">même transaction</text>
+    </g>
+    <!-- étape 3 : l'interface (inversion de dépendance) -->
+    <g class="f fade" data-s="3">
+      <rect x="80" y="380" width="520" height="110" rx="12" fill="#fff" stroke="#111214" stroke-width="2" stroke-dasharray="8 6"/>
+      <text x="110" y="420" font-size="20" class="sv-mute">«interface»</text>
+      <text x="110" y="458" font-size="26" font-weight="600" font-family="Geist Mono" class="sv-ink">RecuperationsEnAttente</text>
+      <rect x="1064" y="380" width="520" height="110" rx="12" class="sv-box"/>
+      <text x="1094" y="440" font-size="26" font-weight="600" font-family="Geist Mono" class="sv-ink">RecuperationsEnAttenteContrats</text>
+      <path d="M1064 435 H612" class="sv-line" stroke-dasharray="10 8" marker-end="url(#tri)"/>
+      <text x="832" y="420" text-anchor="middle" font-size="22" font-weight="600" class="sv-ink">implémente</text>
+    </g>
+  </svg>
+  <aside class="notes"><li>Arrivée : le cycle d'origine, en rouge. La panne était gérée dans ContratService.</li><li>Clic 1 : la flèche rouge s'efface, le cycle est supprimé.</li><li>Clic 2 : Observer. La panne publie un événement ; l'écouteur annule dans la même transaction : si l'annulation échoue, la panne est annulée aussi.</li><li>Clic 3 : inversion de dépendance. L'interface est déclarée dans vehicule, implémentée dans contrat : la remise en service sait si une récupération est en attente sans dépendre de contrat.</li></aside>
+</section>
+
+<!-- =====================================================
+     15. MACHINE À ÉTATS
+     ===================================================== -->
+<section class="slide" data-who="C" data-part="Patterns" data-max="2">
+  <h2 class="r">Le contrat refuse lui-même les transitions interdites</h2>
+  <svg class="body" style="margin-top:40px" viewBox="0 0 1664 560" width="1664" height="560" role="img" aria-label="Machine à états du contrat">
+    <defs><marker id="arm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#111214"/></marker></defs>
+    <g class="r" style="--d:.1s"><rect x="40" y="200" width="300" height="90" rx="45" fill="#fff" stroke="#111214" stroke-width="3"/><text x="190" y="255" text-anchor="middle" font-size="28" font-weight="600" font-family="Geist Mono" class="sv-ink">EN_ATTENTE</text></g>
+    <g class="r" style="--d:.25s"><rect x="560" y="200" width="300" height="90" rx="45" fill="#111214"/><text x="710" y="255" text-anchor="middle" font-size="28" font-weight="600" font-family="Geist Mono" fill="#e9eaec">EN_COURS</text></g>
+    <g class="r" style="--d:.4s"><rect x="1080" y="40" width="300" height="90" rx="45" fill="#ff4f00"/><text x="1230" y="95" text-anchor="middle" font-size="28" font-weight="600" font-family="Geist Mono" fill="#fff">EN_RETARD</text></g>
+    <g class="r" style="--d:.55s"><rect x="1080" y="340" width="300" height="90" rx="45" fill="#fff" stroke="#111214" stroke-width="3"/><text x="1230" y="395" text-anchor="middle" font-size="28" font-weight="600" font-family="Geist Mono" class="sv-ink">TERMINE</text></g>
+    <g class="r" style="--d:.7s"><rect x="560" y="450" width="300" height="90" rx="45" fill="#fff" stroke="#5a5e66" stroke-width="3" stroke-dasharray="8 6"/><text x="710" y="505" text-anchor="middle" font-size="28" font-weight="600" font-family="Geist Mono" class="sv-mute">ANNULE</text></g>
+    <g class="r rf" style="--d:.9s">
+      <path d="M340 245 H550" class="sv-line" marker-end="url(#arm)"/><text x="445" y="228" text-anchor="middle" font-size="22" class="sv-mute">départ</text>
+      <path d="M860 225 L1072 110" class="sv-line" marker-end="url(#arm)"/><text x="930" y="150" text-anchor="middle" font-size="22" class="sv-mute">échéance</text>
+      <path d="M860 265 L1072 375" class="sv-line" marker-end="url(#arm)"/><text x="940" y="350" text-anchor="middle" font-size="22" class="sv-mute">retour</text>
+      <path d="M1230 130 V330" class="sv-line" marker-end="url(#arm)"/><text x="1244" y="236" font-size="22" class="sv-mute">retour tardif</text>
+      <path d="M190 290 V495 H550" class="sv-line" marker-end="url(#arm)"/><text x="206" y="400" font-size="22" class="sv-mute">panne, retard bloquant</text>
+      <path d="M710 290 V440" class="sv-line" marker-end="url(#arm)"/><text x="724" y="372" font-size="22" class="sv-mute">panne</text>
+      <path d="M1380 85 H1470 V495 H870" class="sv-line" marker-end="url(#arm)"/><text x="1484" y="300" font-size="22" class="sv-mute">panne</text>
+    </g>
+  </svg>
+  <div style="display:flex;gap:60px;margin-top:10px">
+    <p class="f" data-s="1" style="font-size:28px">Transition impossible → <span class="mono" style="color:var(--acc)">ConflitException</span> → <b>409</b></p>
+    <p class="f" data-s="2" style="font-size:28px;color:var(--mute)"><span class="mono" style="color:var(--ink)">signalerRetard</span> est idempotent : rappelé sans risque.</p>
+  </div>
+  <aside class="notes"><li>Les invariants sont garantis au plus près des données, dans l'objet métier.</li><li>Clic 1 : toute transition interdite lève une ConflitException, traduite en 409.</li><li>Clic 2 : signalerRetard est rappelé par la tâche planifiée et par le retour tardif, sans effet si déjà en retard.</li></aside>
+</section>
+
+<!-- =====================================================
+     16. MODÈLE SÉPARÉ + GESTION DES ERREURS
+     ===================================================== -->
+<section class="slide" data-who="C" data-part="Patterns">
+  <h2 class="r">Séparer pour tester, centraliser pour répondre</h2>
+  <div class="split">
+    <div>
+      <h3 class="r" style="--d:.1s;margin-bottom:24px">Trois représentations d'un contrat</h3>
+      <div class="chain">
+        <div class="node r" style="--d:.2s"><b>ContratOutput</b><p>DTO : ce que l'API expose</p></div>
+        <div class="via r" style="--d:.3s">le contrôleur convertit</div>
+        <div class="node core r" style="--d:.4s"><b>Contrat</b><p>modèle métier, sans JPA : testé sans base</p></div>
+        <div class="via r" style="--d:.5s">ContratMapper</div>
+        <div class="node r" style="--d:.6s"><b>ContratEntity</b><p>entité JPA, côté infrastructure</p></div>
+      </div>
+      <p class="small f" data-s="1" style="margin-top:22px">Coût assumé : un <span class="mono">save</span> explicite après chaque transition.</p>
+    </div>
+    <div class="f" data-s="2">
+      <h3 style="margin-bottom:24px">Une hiérarchie d'exceptions</h3>
+      <div class="tree">
+        <div class="root">RegleMetierException</div>
+        <div class="kids">
+          <div class="kid"><span class="code">404</span><span>Introuvable<em>ressource absente</em></span></div>
+          <div class="kid"><span class="code">409</span><span>Conflit<em>doublon, chevauchement, panne, transition</em></span></div>
+          <div class="kid"><span class="code">400</span><span>ValidationMetier<em>saisie incohérente</em></span></div>
+        </div>
+      </div>
+      <p class="gest"><code>GestionErreurs</code> répond toujours <code>{statut, message, champs}</code>. Plus aucun try/catch dans les contrôleurs.</p>
+    </div>
+  </div>
+  <aside class="notes"><li>Mapper + DTO : l'API n'expose jamais d'entité ni d'objet métier.</li><li>Clic 1 : le coût de la séparation, assumé.</li><li>Clic 2 : la hiérarchie d'exceptions et le handler central (@RestControllerAdvice). DataIntegrityViolationException → 409 sans exposer le SQL.</li></aside>
+</section>
+
+<!-- =====================================================
+     17. FIABILITÉ ET TESTS
+     ===================================================== -->
+<section class="slide" data-who="C" data-part="Fiabilité et tests" data-max="3">
+  <h2 class="r">Concurrence maîtrisée, règles prouvées</h2>
+  <div class="split" style="margin-top:50px">
+    <div class="lock r" style="--d:.2s">
+      <h3 style="margin-bottom:8px">Verrou pessimiste sur le véhicule</h3>
+      <p class="small" style="margin-bottom:40px">Deux réservations du même véhicule, au même moment</p>
+      <div class="track"><span class="lbl">résa 1</span><div class="bar" id="lk1" style="left:18%;width:0%">verrou · créée</div></div>
+      <div class="track"><span class="lbl">résa 2</span><div class="bar b2" id="lk2" style="left:18%;width:0%">attend</div></div>
+      <p class="res f" data-s="1">La 1ʳᵉ prend le verrou <span class="mono">PESSIMISTIC_WRITE</span>, la 2ᵉ attend.</p>
+      <p class="res f" data-s="2">Puis la 2ᵉ voit le chevauchement : <b>409</b>.</p>
+    </div>
+    <div class="f" data-s="3">
+      <h3 style="margin-bottom:8px">Une pyramide de tests</h3>
+      <p class="small">Chaque règle du sujet → un test unitaire + un test d'intégration</p>
+      <div class="pyr">
+        <div class="p1"><b>Intégration</b><span>Testcontainers</span></div>
+        <div class="p2"><b>Unitaires interface</b><span>@WebMvcTest · OpenAPI</span></div>
+        <div class="p3"><b>Unitaires métier et infrastructure</b><span>sans Docker, rapides</span></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes"><li>Clic 1 : la première réservation prend le verrou, la seconde attend.</li><li>Clic 2 : la seconde voit le chevauchement et reçoit un 409. Un test d'intégration le prouve.</li><li>Clic 3 : la pyramide ; le README contient le tableau règle → test.</li></aside>
+</section>
+
+<!-- =====================================================
+     18. ÉCO-CONCEPTION
+     ===================================================== -->
+<section class="slide" data-who="B" data-part="Éco-conception">
+  <h2 class="r">La sobriété comme critère de choix</h2>
+  <div class="eco">
+    <div class="col r" style="--d:.15s"><p class="k">Infrastructure</p><div class="big">1 + 1</div><p>un processus et une base. Pas de broker, pas de second serveur.</p></div>
+    <div class="col r" style="--d:.3s"><p class="k">Traitements</p><div class="big">0 <small>écriture</small></div><p>si rien n'a changé.</p><ul><li>Tâche planifiée ciblée sur les échéances dépassées</li><li><span class="mono">@EntityGraph</span> : pas de N+1</li><li>Index adaptés au planning</li></ul></div>
+    <div class="col r" style="--d:.45s"><p class="k">Front</p><div class="big acc"><span class="count" data-to="109">0</span> <small>Ko</small></div><p>compressé, en un seul bundle.</p><ul><li>~30 dépendances npm retirées</li><li>Rafraîchi seulement si l'onglet est visible</li><li>Police système, aucune image</li></ul></div>
+  </div>
+  <p class="honest f" data-s="1">Ce sont des choix de sobriété, <b>pas des mesures</b> : nous n'avons mesuré ni énergie ni CO₂.</p>
+  <aside class="notes"><li>Les trois niveaux : infra, traitements, front.</li><li>Clic 1 : l'honnêteté. Aucune mesure n'a été faite ; c'est la première piste d'amélioration.</li></aside>
+</section>
+
+<!-- =====================================================
+     19. LIMITES ET PISTES
+     ===================================================== -->
+<section class="slide" data-who="A" data-part="Conclusion">
+  <h2 class="r">Ce qu'on améliorerait ensuite</h2>
+  <div class="limits">
+    <div class="hd r" style="--d:.1s">Limite assumée</div><div class="hd r" style="--d:.1s"></div><div class="hd r" style="--d:.1s">Piste</div>
+    <div class="l r" style="--d:.2s">Aucune mesure d'éco-conception</div><div class="arrow r" style="--d:.25s">→</div><div class="p r" style="--d:.3s">EcoIndex, taille des transferts, nombre de requêtes</div>
+    <div class="l r" style="--d:.35s">Pas de pagination des listes</div><div class="arrow r" style="--d:.4s">→</div><div class="p r" style="--d:.45s">Paginer contrats, clients, véhicules</div>
+    <div class="l r" style="--d:.5s">Rafraîchissement par polling (20 s)</div><div class="arrow r" style="--d:.55s">→</div><div class="p r" style="--d:.6s">Notifications serveur (SSE)</div>
+    <div class="l r" style="--d:.65s">Tâche planifiée toutes les 10 s</div><div class="arrow r" style="--d:.7s">→</div><div class="p r" style="--d:.75s">Une minute suffit</div>
+    <div class="l r" style="--d:.8s">Pas d'authentification</div><div class="arrow r" style="--d:.85s">→</div><div class="p r" style="--d:.9s">Hors périmètre, déclaré dans le contrat</div>
+  </div>
+  <aside class="notes"><li>Un jury apprécie l'honnêteté : chaque limite a sa piste.</li><li>React reste plus lourd que du JS simple : choix assumé pour une vraie séparation front/back.</li></aside>
+</section>
+
+<!-- =====================================================
+     20. CONCLUSION
+     ===================================================== -->
+<section class="slide dark closing" data-who="A" data-part="Conclusion">
+  <h2 class="r">Une architecture <span class="acc">proportionnée</span> au besoin.</h2>
+  <div class="take">
+    <div class="r" style="--d:.3s"><b>Simple à faire tourner</b><span>un processus, une base, une commande</span></div>
+    <div class="r" style="--d:.45s"><b>Rigoureuse là où ça compte</b><span>transactions, verrou, contraintes, machine à états</span></div>
+    <div class="r" style="--d:.6s"><b>Justifiée</b><span>chaque choix a une alternative écartée</span></div>
+  </div>
+  <p class="q r" style="--d:.9s"><b>Merci.</b> Vos questions ?</p>
+  <aside class="notes"><li>Message final : « une architecture proportionnée au besoin ».</li><li>Questions probables : microservices ? Décorateur vs Chain of Responsibility ? Pourquoi des contraintes SQL en plus du métier ? Pourquoi un événement synchrone ? Pourquoi POST /depart et pas PATCH du statut ?</li></aside>
+</section>
+
+</main>
+</div>
+
+<!-- Contrôles hors scène -->
+<div class="notes-panel" id="notes" aria-live="polite"></div>
+<nav class="deck-controls" aria-label="Navigation">
+  <button id="bPrev" aria-label="Précédent">←</button>
+  <span class="count" id="count">1 / 20</span>
+  <button id="bNext" aria-label="Suivant">→</button>
+  <button id="bNotes" aria-label="Notes de l'orateur">Notes (N)</button>
+  <button id="bFull" aria-label="Plein écran">Plein écran (F)</button>
+</nav>
+
+<script>
+{
+/* =========================================================
+   CONTRÔLEUR DU DIAPORAMA
+   Clic, espace ou flèche droite : étape suivante, puis slide suivante.
+   Flèche gauche : étape précédente. N : notes. F : plein écran.
+   ========================================================= */
+const stage = document.getElementById('deckStage');
+const slides = [...stage.querySelectorAll('.slide')];
+const notes = document.getElementById('notes');
+const count = document.getElementById('count');
+const bar = document.getElementById('progress');
+let cur = 0, step = 0;
+
+/* Nombre d'étapes d'une slide : data-max ou plus grand data-s */
+const maxOf = s => Math.max(+(s.dataset.max || 0), ...[...s.querySelectorAll('[data-s]')].map(e => +e.dataset.s), 0);
+
+/* Pied de page de chaque slide */
+slides.forEach((s, i) => {
+  const f = document.createElement('div');
+  f.className = 'foot';
+  f.innerHTML = '<span>Location Auto · oral d\'architecture</span><span class="who"><b></b><span></span><span></span></span>';
+  f.querySelector('b').textContent = s.dataset.who || '';
+  const sp = f.querySelectorAll('.who > span');
+  sp[0].textContent = s.dataset.part || '';
+  sp[1].textContent = (i + 1) + ' / ' + slides.length;
+  s.appendChild(f);
+});
+
+/* Graduations de la couverture */
+const sc = document.getElementById('scale');
+for (let x = 128; x <= 1792; x += 32) {
+  const t = document.createElement('div');
+  t.className = 'tick' + ((x - 128) % 160 === 0 ? ' big' : '');
+  t.style.left = x + 'px';
+  sc.appendChild(t);
+}
+
+/* Compteur animé (éco-conception) */
+function countUp(s) {
+  s.querySelectorAll('.count').forEach(el => {
+    const to = +el.dataset.to, t0 = performance.now();
+    const tick = t => { const k = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+}
+
+/* Barres du verrou pessimiste (slide tests) */
+function lockBars(s) {
+  const a = s.querySelector('#lk1'), b = s.querySelector('#lk2');
+  if (!a) return;
+  a.style.width = step >= 1 ? '46%' : '0%';
+  b.style.width = step >= 2 ? '62%' : step >= 1 ? '44%' : '0%';
+  b.style.left = '18%';
+  b.textContent = step >= 2 ? 'attend · 409 chevauchement' : step >= 1 ? 'attend le verrou' : '';
+}
+
+function applyStep(s) {
+  s.querySelectorAll('[data-s]').forEach(e => e.classList.toggle('on', +e.dataset.s <= step));
+  for (let i = 1; i <= 4; i++) s.classList.toggle('s' + i, i <= step);
+  lockBars(s);
+}
+
+function show(i, st) {
+  i = Math.max(0, Math.min(i, slides.length - 1));
+  const changed = i !== cur || !slides[i].classList.contains('visible');
+  if (changed) slides.forEach((s, k) => { if (k !== i) s.classList.remove('active', 'visible'); });
+  cur = i; step = st;
+  const s = slides[i];
+  if (changed) { s.classList.remove('visible'); void s.offsetWidth; s.classList.add('active', 'visible'); countUp(s); }
+  applyStep(s);
+  count.textContent = (i + 1) + ' / ' + slides.length;
+  bar.style.width = ((i + 1) / slides.length * 100) + '%';
+  const n = s.querySelector('aside.notes');
+  notes.innerHTML = '<h4>Notes · slide ' + (i + 1) + ' · étape ' + step + ' / ' + maxOf(s) + '</h4><ul>' + (n ? n.innerHTML : '') + '</ul>';
+  try { history.replaceState(null, '', '#slide-' + (i + 1)); } catch (e) {}
+}
+
+const next = () => step < maxOf(slides[cur]) ? show(cur, step + 1) : cur < slides.length - 1 && show(cur + 1, 0);
+const prev = () => step > 0 ? show(cur, step - 1) : cur > 0 && show(cur - 1, maxOf(slides[cur - 1]));
+const full = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} };
+
+/* Mise à l'échelle de la scène 1920×1080 */
+const fit = () => {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - 1920 * k) / 2}px, ${(innerHeight - 1080 * k) / 2}px) scale(${k})`;
+};
+fit(); addEventListener('resize', fit);
+
+/* Clavier */
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === 'Home') show(0, 0);
+  else if (e.key === 'End') show(slides.length - 1, 0);
+  else if (e.key === 'n' || e.key === 'N') notes.classList.toggle('open');
+  else if (e.key === 'f' || e.key === 'F') full();
+});
+
+/* Clic et glissement tactile */
+stage.addEventListener('click', e => { if (!getSelection().toString()) next(); });
+let tx = null;
+addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchend', e => { if (tx === null) return; const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 50) (d < 0 ? next : prev)(); tx = null; });
+document.getElementById('bNext').onclick = next;
+document.getElementById('bPrev').onclick = prev;
+document.getElementById('bNotes').onclick = () => notes.classList.toggle('open');
+document.getElementById('bFull').onclick = full;
+
+/* Démarrage : #slide-N dans l'adresse */
+const m = (location.hash || '').match(/^#slide-(\d+)$/);
+cur = -1;
+show(m ? +m[1] - 1 : 0, 0);
+}
+</script>
+</body>
+</html>
