@@ -19,3 +19,7 @@ Le front publié ([static/index.html](../src/main/resources/static/index.html)) 
 - Pour une vérification manuelle, le profil `demo` propose un départ immédiat, un véhicule déjà en retard et un couple de réservations à échéances rapprochées. En configuration standard, `LOCATION_INTERVALLE` vaut `10s` et règle le délai après chaque vérification.
 
 [Suite d’intégration](../src/test/java/fr/ecole/location/LocationAutoIntegrationTest.java) · [Configuration des horaires](../src/main/java/fr/ecole/location/config/ConfigurationHoraires.java)
+
+## Présentation sur GitHub Pages
+
+Dans **Settings → Pages → Build and deployment**, sélectionner **GitHub Actions** comme source. Le [workflow de publication](../.github/workflows/slides.yml) publie uniquement [Slides.html](../Slides.html) sous le nom `index.html`. Il se lance à chaque push sur `main` qui modifie les slides ou le workflow, et à la demande depuis **Actions**.
