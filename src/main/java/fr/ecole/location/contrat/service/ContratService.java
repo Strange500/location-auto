@@ -9,9 +9,15 @@ import fr.ecole.location.commun.HorairesAgence;
 import fr.ecole.location.commun.exception.ConflitException;
 import fr.ecole.location.commun.exception.IntrouvableException;
 import fr.ecole.location.commun.exception.ValidationMetierException;
+import fr.ecole.location.commun.validation.EtapeValidation;
 import fr.ecole.location.contrat.infrastructure.ContratsBdd;
 import fr.ecole.location.contrat.model.Contrat;
 import fr.ecole.location.contrat.model.MotifAnnulation;
+import fr.ecole.location.contrat.service.validation.CreneauNonPasseEtape;
+import fr.ecole.location.contrat.service.validation.DemandeReservation;
+import fr.ecole.location.contrat.service.validation.SansChevauchementEtape;
+import fr.ecole.location.contrat.service.validation.VehiculeHorsPanneEtape;
+import fr.ecole.location.contrat.service.validation.VehiculeRenduEtape;
 import fr.ecole.location.vehicule.infrastructure.VehiculesBdd;
 import fr.ecole.location.vehicule.model.Vehicule;
 import org.springframework.stereotype.Service;
@@ -20,12 +26,15 @@ import org.springframework.transaction.annotation.Transactional;
 import static fr.ecole.location.vehicule.model.EtatVehicule.DISPONIBLE;
 import static fr.ecole.location.vehicule.model.EtatVehicule.EN_LOCATION;
 import static fr.ecole.location.vehicule.model.EtatVehicule.EN_PANNE;
-import static java.time.temporal.ChronoUnit.MINUTES;
 
 /**
  * Cycle de vie des contrats : réservation, départ, retour, retard, récupération après panne.
  * Toute opération qui touche la disponibilité d'un véhicule pose d'abord un verrou d'écriture
  * sur ce véhicule, puis vérifie les règles dans la même transaction.
+ * <p>
+ * Les règles de réservation forment une chaîne de responsabilité ({@link EtapeValidation}) :
+ * créneau non passé, véhicule hors panne, véhicule rendu, puis absence de chevauchement.
+ * Les contrôles sur le véhicule passent avant la requête de chevauchement.
  */
 @Service
 public class ContratService {
@@ -33,12 +42,17 @@ public class ContratService {
     private final ClientsBdd clients;
     private final VehiculesBdd vehicules;
     private final HorairesAgence horaires;
+    private final EtapeValidation<DemandeReservation> reglesDeReservation;
 
     public ContratService(ContratsBdd contrats, ClientsBdd clients, VehiculesBdd vehicules, HorairesAgence horaires) {
         this.contrats = contrats;
         this.clients = clients;
         this.vehicules = vehicules;
         this.horaires = horaires;
+        this.reglesDeReservation = new CreneauNonPasseEtape()
+                .puis(new VehiculeHorsPanneEtape())
+                .puis(new VehiculeRenduEtape())
+                .puis(new SansChevauchementEtape(contrats));
     }
 
     @Transactional(readOnly = true)
@@ -53,24 +67,13 @@ public class ContratService {
 
     @Transactional
     public Contrat reserver(Long clientId, Long vehiculeId, Instant debut, Instant fin) {
+        // Saisie incohérente : refusée avant de prendre le verrou.
         if (!fin.isAfter(debut)) {
             throw new ValidationMetierException("La fin doit être postérieure au début.");
         }
 
         Vehicule vehicule = verrouiller(vehiculeId);
-        Instant maintenant = horaires.maintenant();
-        if (debut.isBefore(maintenant.truncatedTo(MINUTES)) || !fin.isAfter(maintenant)) {
-            throw new ValidationMetierException("Choisissez un créneau qui commence à partir de la minute actuelle.");
-        }
-        if (vehicule.getEtat() == EN_PANNE) {
-            throw new ConflitException("Ce véhicule est en panne.");
-        }
-        if (vehicule.getEtat() == EN_LOCATION && debut.isBefore(maintenant)) {
-            throw new ConflitException("Le véhicule est encore en location. Choisissez un départ futur.");
-        }
-        if (contrats.existeChevauchement(vehiculeId, debut, fin)) {
-            throw new ConflitException("Ce créneau chevauche déjà un contrat de ce véhicule.");
-        }
+        reglesDeReservation.valider(new DemandeReservation(vehicule, debut, fin, horaires.maintenant()));
 
         Client client = clients.trouver(clientId)
                 .orElseThrow(() -> new IntrouvableException("Client introuvable."));

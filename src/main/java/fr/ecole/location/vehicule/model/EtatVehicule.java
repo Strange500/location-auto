@@ -1,6 +1,5 @@
 package fr.ecole.location.vehicule.model;
 
-@io.swagger.v3.oas.annotations.media.Schema(enumAsRef = true)
 public enum EtatVehicule {
     DISPONIBLE("Disponible"),
     EN_LOCATION("En location"),

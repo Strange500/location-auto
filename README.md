@@ -27,21 +27,22 @@ flowchart LR
 | Couche | Package | Rôle |
 | --- | --- | --- |
 | Interface | `*.web`, `*.dto`, `commun.web` | Contrôleurs REST, DTO d’entrée (validés) et de sortie, traduction des exceptions en codes HTTP |
-| Métier | `*.service`, `*.model`, `contrat.listener`, `contrat.scheduling` | Règles du sujet, transitions du contrat, verrous et transactions. **Aucune dépendance à JPA** |
+| Métier | `*.service`, `*.service.validation`, `*.model`, `contrat.listener`, `contrat.scheduling` | Règles du sujet, transitions du contrat, verrous et transactions. **Aucune dépendance à JPA ni à swagger** |
 | Infrastructure | `*.infrastructure` | Entités JPA, repositories Spring Data, mappers entité ↔ métier, services d’accès BDD (`ClientsBdd`, `VehiculesBdd`, `ContratsBdd`) |
-| Commun | `commun`, `commun.exception`, `config`, `demo` | Exceptions métier, horloge et fuseau de l’agence, configuration, données de démonstration |
+| Commun | `commun`, `commun.exception`, `commun.validation`, `config`, `demo` | Exceptions métier, horloge et fuseau de l’agence, configuration, données de démonstration |
 
 ### Patterns et principes
 
 | Pattern / principe | Où | Pourquoi |
 | --- | --- | --- |
+| **Chaîne de responsabilité** | `EtapeValidation` (`commun.validation`), étapes dans `*.service.validation` | Une règle par maillon (identité, permis, immatriculation ; créneau, panne, véhicule rendu, chevauchement). La première règle non respectée arrête la chaîne. Exercice 4 du TD |
 | **Décorateur** | `ClientServiceValidant`, `VehiculeServiceValidant` | Ajoute les règles d’unicité autour du service de base sans le modifier (ouvert/fermé). Composition derrière une interface, et non héritage |
 | **Observer** (événements Spring) | `VehiculeEnPanneEvent` → `AnnulationSurPanneListener` | Le véhicule n’a pas besoin de connaître les contrats. Écouteur **synchrone** : panne et annulations sont dans la même transaction |
 | **Inversion de dépendance** | `RecuperationsEnAttente` (déclarée dans `vehicule`, implémentée dans `contrat`) | Supprime le cycle `vehicule` ↔ `contrat` : toutes les dépendances vont de `contrat` vers `vehicule` |
 | **Mapper** | `ClientMapper`, `VehiculeMapper`, `ContratMapper` | Le modèle métier reste indépendant de JPA, donc testable sans base |
 | **DTO** | `NouveauClient`, `ContratOutput`… | L’API n’expose jamais d’entité ni d’objet métier |
 | **Repository** | Spring Data JPA | Accès aux données standard, verrou `PESSIMISTIC_WRITE` sur le véhicule |
-| **OpenAPI généré** | Contrôleurs et DTO Java, springdoc | Le front génère ses types depuis le document exposé sur `/v3/api-docs.yaml`. |
+| **OpenAPI généré** | Contrôleurs et DTO Java, springdoc, `ConfigurationOpenApi` | Le front génère ses types depuis le document exposé sur `/v3/api-docs.yaml`. Les énumérations deviennent des schémas nommés sans annoter le modèle (`ModelResolver.enumsAsRef`) |
 
 ### Choix techniques et justification
 
@@ -139,7 +140,7 @@ Le schéma impose aussi l’unicité du trio **nom, prénom et date de naissance
 
 ### Unicité
 
-Les décorateurs vérifient les doublons **sur les valeurs normalisées** et renvoient un message précis (identité, permis ou immatriculation). Les contraintes SQL restent en place : si deux créations simultanées passent la vérification, la base tranche et l’API renvoie 409.
+Les décorateurs déroulent une chaîne de responsabilité (`IdentiteUniqueEtape` → `PermisUniqueEtape`, `ImmatriculationUniqueEtape`). Ils vérifient les doublons **sur les valeurs normalisées** et renvoient un message précis (identité, permis ou immatriculation). Les contraintes SQL restent en place : si deux créations simultanées passent la vérification, la base tranche et l’API renvoie 409.
 
 ### Disponibilité et concurrence
 
@@ -175,11 +176,11 @@ L’objet métier `Contrat` refuse lui-même les transitions absentes de ce diag
 | Exigence | Mise en œuvre | Test unitaire | Test d’intégration |
 | --- | --- | --- | --- |
 | Clients, véhicules, contrats et leurs attributs | Modèle métier, entités, migration Flyway | `ClientMapperTest`, `VehiculeMapperTest`, `ContratMapperTest` | `creeEtClotureUnContratParLApi` |
-| Client unique (nom, prénom, naissance) | `ClientServiceValidant` + index SQL | `ClientServiceValidantTest.refuseUnClientDejaExistant` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
-| Permis unique | `ClientServiceValidant` + contrainte SQL | `ClientServiceValidantTest.refuseUnPermisDejaUtilise` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
-| Véhicule unique (immatriculation) | `VehiculeServiceValidant` + contrainte SQL | `VehiculeServiceValidantTest.refuseUneImmatriculationExistante` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
-| Un client peut louer plusieurs véhicules, un véhicule un seul client par période | Vérification du chevauchement sous verrou | `ContratServiceTest.refuseUnCreneauQuiChevaucheUnContrat` | `autoriseLesCreneauxContigusEtPlusieursVehiculesPourUnClient`, `arbitreDeuxReservationsConcurrentesSurLeMemeCreneau` |
-| Véhicule en panne non louable | Refus dans `ContratService.reserver` | `ContratServiceTest.refuseLaReservationDunVehiculeEnPanne` | `interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne` |
+| Client unique (nom, prénom, naissance) | `IdentiteUniqueEtape` (chaîne de `ClientServiceValidant`) + index SQL | `ClientServiceValidantTest.refuseUnClientDejaExistant` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
+| Permis unique | `PermisUniqueEtape` (chaîne de `ClientServiceValidant`) + contrainte SQL | `ClientServiceValidantTest.refuseUnPermisDejaUtilise` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
+| Véhicule unique (immatriculation) | `ImmatriculationUniqueEtape` (chaîne de `VehiculeServiceValidant`) + contrainte SQL | `VehiculeServiceValidantTest.refuseUneImmatriculationExistante` | `refuseLesDoublonsDeClientDePermisEtDeVehicule` |
+| Un client peut louer plusieurs véhicules, un véhicule un seul client par période | `SansChevauchementEtape`, sous verrou du véhicule | `ContratServiceTest.refuseUnCreneauQuiChevaucheUnContrat` | `autoriseLesCreneauxContigusEtPlusieursVehiculesPourUnClient`, `arbitreDeuxReservationsConcurrentesSurLeMemeCreneau` |
+| Véhicule en panne non louable | `VehiculeHorsPanneEtape` (chaîne de `ContratService.reserver`) | `ContratServiceTest.refuseLaReservationDunVehiculeEnPanne` | `interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne` |
 | Panne → contrats en attente annulés | Événement + `AnnulationSurPanneListener` | `AnnulationSurPanneListenerTest`, `VehiculeServiceImplTest.declarerPannePasseEnPanneEtPublieLEvenement` | `interromptLaLocationEtAnnuleToutesLesReservationsEnCasDePanne` |
 | Retard si le véhicule n’est pas rendu à l’échéance | `ContratService.actualiserEcheances` + tâche planifiée | `ContratServiceTest.passeEnRetardApresLEcheance` | `conserveLaReservationSuivanteSiLeVehiculeEstRenduAvantSonDepart` |
 | Contrat suivant annulé si le retard bloque son départ | `ContratService.traiterRetard` | `ContratServiceTest.annuleLaReservationSuivanteBloqueeParLeRetard` | `annuleSeulementLesDepartsDejaBloquesParLeRetard`, `leRetourTraiteAussiLesDepartsManquesEntreDeuxVerifications` |
@@ -252,9 +253,13 @@ Si `DB_PORT` change, alignez le port dans `DB_URL`. Pour arrêter PostgreSQL, ut
 ./mvnw verify                                   # toute la suite, avec PostgreSQL via Testcontainers (Docker requis)
 ```
 
+`./mvnw verify` produit aussi le rapport de couverture JaCoCo dans `target/site/jacoco/index.html`.
+
+L’intégration continue ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lance `./mvnw verify` et vérifie les types du front à chaque push sur `main` et à chaque pull request. Le rapport de couverture est publié comme artefact `couverture-jacoco`.
+
 | Type | Classes |
 | --- | --- |
-| Unitaires · métier | `ContratTest`, `ContratServiceTest`, `ClientServiceImplTest`, `ClientServiceValidantTest`, `VehiculeServiceImplTest`, `VehiculeServiceValidantTest`, `AnnulationSurPanneListenerTest`, `RecuperationsEnAttenteContratsTest`, `HorairesAgenceTest`, `VerificationEcheancesTest` |
+| Unitaires · métier | `EtapeValidationTest`, `ContratTest`, `ContratServiceTest`, `ClientServiceImplTest`, `ClientServiceValidantTest`, `VehiculeServiceImplTest`, `VehiculeServiceValidantTest`, `AnnulationSurPanneListenerTest`, `RecuperationsEnAttenteContratsTest`, `HorairesAgenceTest`, `VerificationEcheancesTest` |
 | Unitaires · infrastructure | `ClientMapperTest`, `VehiculeMapperTest`, `ContratMapperTest` |
 | Unitaires · interface REST | `ClientControllerTest`, `VehiculeControllerTest`, `ContratControllerTest` et `GestionErreursTest` |
 | Intégration (Docker) | `LocationAutoIntegrationTest`, `DonneesDemoIntegrationTest` |

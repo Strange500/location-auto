@@ -16,8 +16,11 @@ Location Auto est un TP de gestion des locations automobiles. Le projet utilise 
 - Le modèle métier ne dépend jamais de JPA ni de Spring. Les services métier appellent les services d’accès BDD, jamais les repositories. Après une transition, enregistrez explicitement les objets modifiés.
 - Un fonctionnel ne dépend pas d’un fonctionnel qui dépend de lui : `contrat` peut dépendre de `vehicule` et de `client`, l’inverse passe par un événement ou une interface déclarée côté appelant (ex. `RecuperationsEnAttente`).
 - Les transitions de location sont orchestrées par le service métier, sous verrou du véhicule et dans une transaction. L’objet `Contrat` refuse lui-même les transitions impossibles.
+- Une règle de validation métier est une étape de chaîne de responsabilité (`EtapeValidation`, dans `*.service.validation`) : ajoutez-la à la chaîne avec `puis(...)` plutôt qu’un `if` de plus dans le service.
+- Le modèle métier ne porte aucune annotation swagger : la documentation OpenAPI se règle dans les DTO, les contrôleurs et `ConfigurationOpenApi`.
 - Les erreurs métier passent par `IntrouvableException` (404), `ConflitException` (409) ou `ValidationMetierException` (400). Les contrôleurs n’ont pas de try/catch.
 - Modifiez les contrôleurs et DTO Java. Depuis `front/`, lancez `pnpm run api:exporter` contre le back démarré pour générer `front/src/api/schema.d.ts`.
+- Les fins de ligne sont en LF (`.gitattributes`), sauf `mvnw.cmd`. Lancez `./mvnw verify` avant de pousser : la CI fait de même.
 - Versionnez les évolutions du schéma avec une nouvelle migration Flyway. Vérifiez les comportements qui dépendent de PostgreSQL avec la suite Testcontainers.
 - Mettez à jour le README si le parcours utilisateur, l’API, le démarrage ou un schéma change. Consignez les décisions confirmées et durables dans le fichier de mémoire concerné. Vérifiez les chemins cités et appuyez les descriptions du comportement actuel sur le code et les tests.
 

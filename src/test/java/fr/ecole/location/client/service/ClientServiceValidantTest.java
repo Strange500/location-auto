@@ -36,6 +36,14 @@ class ClientServiceValidantTest {
     }
 
     @Test
+    void neVerifiePasLePermisSiLIdentiteEstDejaPrise() {
+        when(clients.existeIdentite("Moreau", "Camille", NAISSANCE)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.creer(nouveau("PERMIS-02"))).isInstanceOf(ConflitException.class);
+        verify(clients, never()).existePermis(any());
+    }
+
+    @Test
     void refuseUnPermisDejaUtilise() {
         when(clients.existePermis("PERMIS-01")).thenReturn(true);
 

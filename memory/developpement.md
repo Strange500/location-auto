@@ -12,9 +12,10 @@ Le front publié ([static/index.html](../src/main/resources/static/index.html)) 
 
 ## Vérification d’un changement
 
-- `./mvnw clean verify` lance toute la suite, dont l’intégration sur PostgreSQL avec Testcontainers. Docker doit être disponible.
-- `./mvnw test -Dtest='*,!**/*IntegrationTest'` lance les tests unitaires sans conteneur : modèle, services, décorateurs, écouteur de panne, mappers, contrôleurs (`@WebMvcTest`) et les tests web des contrôleurs. La suite d’intégration compare aussi les routes de Springdoc à celles des contrôleurs.
-- La suite d’intégration vérifie l’API de bout en bout, les doublons, les créneaux contigus, les tentatives concurrentes de réserver un véhicule, les retards, les annulations, la panne par événement et la récupération après panne. Elle provoque un échec SQL pendant une annulation pour vérifier que le véhicule et ses contrats conservent leur état initial. Elle vérifie aussi que Spring injecte bien les décorateurs.
+- `./mvnw clean verify` lance toute la suite, dont l’intégration sur PostgreSQL avec Testcontainers. Docker doit être disponible. Le rapport JaCoCo est écrit dans `target/site/jacoco/index.html`.
+- La CI ([workflow](../.github/workflows/ci.yml)) lance `./mvnw verify` et `pnpm exec tsc -b` sur chaque push vers `main` et chaque pull request.
+- `./mvnw test -Dtest='*,!**/*IntegrationTest'` lance les tests unitaires sans conteneur : modèle, services, décorateurs, écouteur de panne, mappers et contrôleurs (`@WebMvcTest`).
+- La suite d’intégration vérifie l’API de bout en bout, les doublons, les créneaux contigus, les tentatives concurrentes de réserver un véhicule, les retards, les annulations, la panne par événement et la récupération après panne. Elle provoque un échec SQL pendant une annulation pour vérifier que le véhicule et ses contrats conservent leur état initial. Elle vérifie aussi que Spring injecte bien les décorateurs et que les routes de la spécification Springdoc sont exactement celles des contrôleurs.
 - Les tests pilotent une `Clock` pour avancer jusqu’aux échéances. La tâche réelle est désactivée dans cette suite, qui exerce le service et la sélection des échéances de façon déterministe.
 - Pour une vérification manuelle, le profil `demo` propose un départ immédiat, un véhicule déjà en retard et un couple de réservations à échéances rapprochées. En configuration standard, `LOCATION_INTERVALLE` vaut `10s` et règle le délai après chaque vérification.
 

@@ -1,0 +1,15 @@
+# Fins de ligne : LF dans le dépôt et dans les copies de travail, quel que soit le système.
+# Sans cette règle, Git pour Windows convertit en CRLF et bash refuse d'exécuter mvnw et les scripts du front.
+* text=auto eol=lf
+
+# Scripts Windows : CRLF obligatoire
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Fichiers binaires
+*.png binary
+*.jpg binary
+*.ico binary
+*.jar binary
+*.woff binary
+*.woff2 binary

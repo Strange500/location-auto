@@ -274,6 +274,20 @@ svg text{font-family:var(--display)}
 .pyr span{font-size:20px;opacity:.85;font-family:var(--mono)}
 
 /* =========================================================
+   SLIDE : ÉCO-CONCEPTION (grands chiffres)
+   ========================================================= */
+.eco{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:60px}
+.eco .col{border-top:4px solid var(--ink);padding-top:26px}
+.eco .k{font-family:var(--mono);font-size:22px;color:var(--mute)}
+.eco .big{font-size:110px;font-weight:700;letter-spacing:-.04em;line-height:1;margin:22px 0 10px;color:var(--ink)}
+.eco .big small{font-size:44px;font-weight:600;letter-spacing:-.01em}
+.eco .big.acc{color:var(--acc)}
+.eco p{font-size:26px;color:var(--mute);line-height:1.35}
+.eco ul{list-style:none;margin-top:24px}
+.eco li{font-size:24px;padding:10px 0;border-top:1px solid var(--line)}
+.honest{margin-top:44px;font-size:26px;padding:20px 26px;border-left:6px solid var(--acc);background:#fff;border-radius:0 10px 10px 0;max-width:1300px}
+
+/* =========================================================
    SLIDE : LIMITES
    ========================================================= */
 .limits{margin-top:50px;display:grid;grid-template-columns:1fr 90px 1fr;row-gap:0}
@@ -333,7 +347,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
      2. PLAN DE L'ORAL (règle graduée)
      ===================================================== -->
 <section class="slide" data-who="A" data-part="Introduction">
-  <h2 class="r">10 minutes, 6 parties, 3 voix</h2>
+  <h2 class="r">11 minutes, 7 parties, 3 voix</h2>
   <div class="ruler">
     <div class="bars">
       <div class="seg A" style="flex:45;--d:.1s"><b>Besoin</b><span>0:45</span></div>
@@ -341,11 +355,12 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
       <div class="seg B" style="flex:165;--d:.3s"><b>Infrastructure</b><span>2:45</span></div>
       <div class="seg C" style="flex:180;--d:.4s"><b>Patterns</b><span>3:00</span></div>
       <div class="seg C" style="flex:45;--d:.5s"><b>Tests</b><span>0:45</span></div>
-      <div class="seg A" style="flex:45;--d:.6s"><b>Fin</b><span>0:45</span></div>
+      <div class="seg B" style="flex:75;--d:.6s"><b>Éco</b><span>1:15</span></div>
+      <div class="seg A" style="flex:45;--d:.7s"><b>Fin</b><span>0:45</span></div>
     </div>
-    <div class="axis r rf" style="--d:.8s"><span>0 min</span><span>5 min</span><span>10 min</span></div>
+    <div class="axis r rf" style="--d:.8s"><span>0 min</span><span>5 min</span><span>11 min 15</span></div>
   </div>
-  <div class="legend r" style="--d:.9s"><span><i style="background:#c9ccd1"></i>Orateur A · 3 min 30</span><span><i style="background:var(--ink)"></i>Orateur B · 2 min 45</span><span><i style="background:var(--acc)"></i>Orateur C · 3 min 45</span></div>
+  <div class="legend r" style="--d:.9s"><span><i style="background:#c9ccd1"></i>Orateur A · 3 min 30</span><span><i style="background:var(--ink)"></i>Orateur B · 4 min</span><span><i style="background:var(--acc)"></i>Orateur C · 3 min 45</span></div>
   <aside class="notes"><li>Slide de transition : 10 secondes maximum.</li><li>Chaque partie est proportionnelle à son temps de parole.</li></aside>
 </section>
 
@@ -514,7 +529,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
      ===================================================== -->
 <section class="slide" data-who="B" data-part="Infrastructure" data-max="3">
   <h2 class="r">Le contrat d'API est généré depuis le code</h2>
-  <svg class="contract" viewBox="0 0 1664 560" width="1664" height="560" role="img" aria-label="springdoc-openapi génère openapi.yaml depuis le code Java, le front en génère son client">
+  <svg class="contract" viewBox="0 0 1664 560" width="1664" height="560" role="img" aria-label="springdoc-openapi génère la spécification /v3/api-docs.yaml depuis le code Java, le front en génère son client">
     <defs><marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff4f00"/></marker></defs>
     <g class="r" style="--d:.2s">
       <rect x="0" y="150" width="320" height="220" rx="16" class="sv-box"/>
@@ -528,8 +543,8 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
       <circle r="9" fill="#ff4f00"><animateMotion dur="1.8s" repeatCount="indefinite" path="M330 260 H622"/></circle>
       <text x="476" y="236" text-anchor="middle" font-size="20" class="sv-mute" font-family="Geist Mono">springdoc-openapi</text>
       <rect x="632" y="190" width="400" height="140" rx="16" fill="#111214"/>
-      <text x="832" y="252" text-anchor="middle" font-size="36" font-weight="600" font-family="Geist Mono" fill="#e9eaec">openapi.yaml</text>
-      <text x="832" y="294" text-anchor="middle" font-size="22" fill="#9aa0a8">généré, jamais écrit à la main</text>
+      <text x="832" y="252" text-anchor="middle" font-size="30" font-weight="600" font-family="Geist Mono" fill="#e9eaec">/v3/api-docs.yaml</text>
+      <text x="832" y="294" text-anchor="middle" font-size="22" fill="#9aa0a8">générée, jamais écrite à la main</text>
     </g>
     <g class="f fade" data-s="2">
       <path d="M1032 260 H1334" class="sv-accl dr" pathLength="1" marker-end="url(#arb)"/>
@@ -546,7 +561,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
       <text x="832" y="490" text-anchor="middle" font-size="24" class="sv-mute">Si une route change, le front ne compile plus tant que son client n'est pas régénéré.</text>
     </g>
   </svg>
-  <aside class="notes"><li>Arrivée : le code Java est la seule source de vérité.</li><li>Clic 1 : springdoc-openapi lit les contrôleurs et les DTO et génère la spécification OpenAPI. Personne ne l'écrit à la main.</li><li>Clic 2 : le front génère son propre client TypeScript à partir de cette spécification.</li><li>Clic 3 : la spécification ne peut plus diverger du code, et le compilateur du front signale tout changement d'API.</li></aside>
+  <aside class="notes"><li>Arrivée : le code Java est la seule source de vérité.</li><li>Clic 1 : springdoc-openapi lit les contrôleurs et les DTO et génère la spécification OpenAPI. Personne ne l'écrit à la main.</li><li>Clic 2 : le front génère son propre client TypeScript à partir de cette spécification.</li><li>Clic 3 : la spécification ne peut plus diverger du code, et le compilateur du front signale tout changement d'API. Un test d'intégration vérifie que les routes de la spécification sont exactement celles des contrôleurs.</li></aside>
 </section>
 
 <!-- =====================================================
@@ -568,16 +583,16 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
     <div class="r" style="--d:.2s">
       <div class="call">contrôleur <i></i> ClientService</div>
       <div class="wrap">
-        <div class="wlbl"><h3>ClientServiceValidant</h3><p>vérifie l'unicité (identité, permis), puis délègue</p><span class="tag">@Primary</span></div>
+        <div class="wlbl"><h3>ClientServiceValidant</h3><p>chaîne de responsabilité : identité → permis, puis délègue</p><span class="tag">@Primary</span></div>
         <div class="inner"><h3>ClientServiceImpl</h3><p>la logique métier, inchangée</p><span class="tag">@Qualifier</span></div>
       </div>
     </div>
     <div class="side">
-      <div class="f" data-s="2"><h3>Composition, pas héritage</h3><p>La correction du TD fait <span class="mono">ClientsServiceValidator extends ClientsService</span>. Nous enveloppons le service derrière une interface : principe ouvert/fermé.</p></div>
+      <div class="f" data-s="2"><h3>Composition, pas héritage</h3><p>La correction du TD fait <span class="mono">ClientsServiceValidator extends ClientsService</span>. Nous enveloppons le service derrière une interface (ouvert/fermé) et gardons la chaîne de responsabilité du TD pour les règles.</p></div>
       <div class="f" data-s="3"><h3>Pièges évités</h3><ul><li>Auto-injection : <span class="mono">@Qualifier</span></li><li>Transaction sur le décorateur</li><li>Permis normalisé avant la vérification</li></ul></div>
     </div>
   </div>
-  <aside class="notes"><li>Arrivée : le service seul.</li><li>Clic 1 : le décorateur l'enveloppe.</li><li>Clic 2 : écart assumé avec la correction du TD.</li><li>Clic 3 : les pièges évités. Même chose pour VehiculeServiceValidant.</li></aside>
+  <aside class="notes"><li>Arrivée : le service seul.</li><li>Clic 1 : le décorateur l'enveloppe.</li><li>Clic 2 : écart assumé avec la correction du TD (composition au lieu d'héritage). La chaîne de responsabilité de l'exercice 4 est conservée : EtapeValidation, une règle par maillon. La réservation utilise la même chaîne (créneau, panne, véhicule rendu, chevauchement).</li><li>Clic 3 : les pièges évités. Même chose pour VehiculeServiceValidant.</li></aside>
 </section>
 
 <!-- =====================================================
@@ -722,12 +737,27 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 </section>
 
 <!-- =====================================================
+     18. ÉCO-CONCEPTION
+     ===================================================== -->
+<section class="slide" data-who="B" data-part="Éco-conception">
+  <h2 class="r">La sobriété comme critère de choix</h2>
+  <div class="eco">
+    <div class="col r" style="--d:.15s"><p class="k">Infrastructure</p><div class="big">1 + 1</div><p>un processus et une base. Pas de broker, pas de second serveur.</p></div>
+    <div class="col r" style="--d:.3s"><p class="k">Traitements</p><div class="big">0 <small>écriture</small></div><p>si rien n'a changé.</p><ul><li>Tâche planifiée ciblée sur les échéances dépassées</li><li><span class="mono">@EntityGraph</span> : pas de N+1</li><li>Index adaptés au planning</li></ul></div>
+    <div class="col r" style="--d:.45s"><p class="k">Front</p><div class="big acc"><span class="count" data-to="109">0</span> <small>Ko</small></div><p>compressé, en un seul bundle.</p><ul><li>~30 dépendances npm retirées</li><li>Rafraîchi seulement si l'onglet est visible</li><li>Police système, aucune image</li></ul></div>
+  </div>
+  <p class="honest f" data-s="1">Ce sont des choix de sobriété, <b>pas des mesures</b> : nous n'avons mesuré ni énergie ni CO₂.</p>
+  <aside class="notes"><li>Les trois niveaux : infra, traitements, front.</li><li>Clic 1 : l'honnêteté. Aucune mesure n'a été faite ; c'est la première piste d'amélioration.</li></aside>
+</section>
+
+<!-- =====================================================
      19. LIMITES ET PISTES
      ===================================================== -->
 <section class="slide" data-who="A" data-part="Conclusion">
   <h2 class="r">Ce qu'on améliorerait ensuite</h2>
   <div class="limits">
     <div class="hd r" style="--d:.1s">Limite assumée</div><div class="hd r" style="--d:.1s"></div><div class="hd r" style="--d:.1s">Piste</div>
+    <div class="l r" style="--d:.2s">Aucune mesure d'éco-conception</div><div class="arrow r" style="--d:.25s">→</div><div class="p r" style="--d:.3s">EcoIndex, taille des transferts, nombre de requêtes</div>
     <div class="l r" style="--d:.35s">Pas de pagination des listes</div><div class="arrow r" style="--d:.4s">→</div><div class="p r" style="--d:.45s">Paginer contrats, clients, véhicules</div>
     <div class="l r" style="--d:.5s">Rafraîchissement par polling (20 s)</div><div class="arrow r" style="--d:.55s">→</div><div class="p r" style="--d:.6s">Notifications serveur (SSE)</div>
     <div class="l r" style="--d:.65s">Tâche planifiée toutes les 10 s</div><div class="arrow r" style="--d:.7s">→</div><div class="p r" style="--d:.75s">Une minute suffit</div>
@@ -747,7 +777,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
     <div class="r" style="--d:.6s"><b>Justifiée</b><span>chaque choix a une alternative écartée</span></div>
   </div>
   <p class="q r" style="--d:.9s"><b>Merci.</b> Vos questions ?</p>
-  <aside class="notes"><li>Message final : « une architecture proportionnée au besoin ».</li><li>Questions probables : microservices ? Décorateur vs Chain of Responsibility ? Pourquoi des contraintes SQL en plus du métier ? Pourquoi un événement synchrone ? Pourquoi POST /depart et pas PATCH du statut ?</li></aside>
+  <aside class="notes"><li>Message final : « une architecture proportionnée au besoin ».</li><li>Questions probables : microservices ? Pourquoi un décorateur autour de la chaîne de responsabilité ? Pourquoi des contraintes SQL en plus du métier ? Pourquoi un événement synchrone ? Pourquoi POST /depart et pas PATCH du statut ?</li></aside>
 </section>
 
 </main>
@@ -757,7 +787,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <div class="notes-panel" id="notes" aria-live="polite"></div>
 <nav class="deck-controls" aria-label="Navigation">
   <button id="bPrev" aria-label="Précédent">←</button>
-  <span class="count" id="count">1 / 19</span>
+  <span class="count" id="count">1 / 20</span>
   <button id="bNext" aria-label="Suivant">→</button>
   <button id="bNotes" aria-label="Notes de l'orateur">Notes (N)</button>
   <button id="bFull" aria-label="Plein écran">Plein écran (F)</button>
@@ -801,6 +831,15 @@ for (let x = 128; x <= 1792; x += 32) {
   sc.appendChild(t);
 }
 
+/* Compteur animé (éco-conception) */
+function countUp(s) {
+  s.querySelectorAll('.count').forEach(el => {
+    const to = +el.dataset.to, t0 = performance.now();
+    const tick = t => { const k = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+}
+
 /* Barres du verrou pessimiste (slide tests) */
 function lockBars(s) {
   const a = s.querySelector('#lk1'), b = s.querySelector('#lk2');
@@ -823,7 +862,7 @@ function show(i, st) {
   if (changed) slides.forEach((s, k) => { if (k !== i) s.classList.remove('active', 'visible'); });
   cur = i; step = st;
   const s = slides[i];
-  if (changed) { s.classList.remove('visible'); void s.offsetWidth; s.classList.add('active', 'visible'); }
+  if (changed) { s.classList.remove('visible'); void s.offsetWidth; s.classList.add('active', 'visible'); countUp(s); }
   applyStep(s);
   count.textContent = (i + 1) + ' / ' + slides.length;
   bar.style.width = ((i + 1) / slides.length * 100) + '%';
