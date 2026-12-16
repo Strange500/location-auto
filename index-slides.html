@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Location Auto : oral d'architecture</title>
-<meta name="claude:search" content="Diaporama animé de 22 slides pour un oral d'architecture logicielle sur une application de location de voitures. On avance au clic ou aux flèches, chaque slide révèle ses éléments étape par étape et affiche des notes d'orateur avec la touche N. Fond aluminium, encre noire et accent orange, schémas animés des couches, du cycle de dépendances et de la machine à états.">
+<meta name="claude:search" content="Diaporama animé de 18 slides pour un oral d'architecture logicielle sur une application de location de voitures. On avance au clic ou aux flèches, chaque slide révèle ses éléments étape par étape et affiche des notes d'orateur avec la touche N. Fond aluminium, encre noire et accent orange, schémas animés des couches, du cycle de dépendances et de la machine à états.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
@@ -55,8 +55,6 @@ p,li{font-size:30px;line-height:1.4}
 .foot{position:absolute;left:128px;right:128px;bottom:56px;display:flex;justify-content:space-between;align-items:center;font-size:22px;color:var(--mute)}
 .dark .foot{color:var(--nmute)}
 .foot .who{display:flex;gap:14px;align-items:center}
-.foot .who b{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--alu);font-weight:600;font-size:20px}
-.dark .foot .who b{background:var(--acc);color:var(--night)}
 
 /* =========================================================
    ANIMATIONS
@@ -95,20 +93,6 @@ p,li{font-size:30px;line-height:1.4}
 .scale .needle{position:absolute;top:-10px;width:4px;height:70px;background:var(--acc);left:128px}
 .slide.visible .scale .needle{animation:sweep 2.4s var(--e) .3s both}
 @keyframes sweep{from{left:1920px;opacity:0}to{left:128px;opacity:1}}
-
-/* =========================================================
-   SLIDE : PLAN (une règle graduée en minutes)
-   ========================================================= */
-.ruler{margin-top:150px;position:relative}
-.ruler .bars{display:flex;height:260px;gap:8px}
-.ruler .seg{position:relative;border-radius:6px;padding:18px 18px;display:flex;flex-direction:column;justify-content:space-between;transform-origin:left;color:var(--ink)}
-.slide.visible .ruler .seg{animation:grow .9s var(--e) both;animation-delay:var(--d)}
-.seg.A{background:#c9ccd1}.seg.B{background:var(--ink);color:var(--alu)}.seg.C{background:var(--acc);color:#fff}
-.seg b{font-size:30px;font-weight:600;line-height:1.15}
-.seg span{font-family:var(--mono);font-size:24px;opacity:.8}
-.ruler .axis{display:flex;justify-content:space-between;margin-top:22px;font-family:var(--mono);font-size:26px;color:var(--mute)}
-.legend{display:flex;gap:64px;margin-top:110px;font-size:32px}
-.legend i{display:inline-block;width:26px;height:26px;border-radius:6px;vertical-align:-3px;margin-right:14px}
 
 /* =========================================================
    SLIDE : LE BESOIN (3 notions reliées)
@@ -205,10 +189,6 @@ svg text{font-family:var(--display)}
 .row.on > div{opacity:1;transform:none}
 .choices.tight{margin-top:40px}
 .choices.tight .row > div{padding:28px 0}
-.later{margin-top:34px;display:grid;grid-template-columns:250px 1fr 1fr;gap:36px;align-items:start;padding:24px 30px;border-left:6px solid var(--acc);background:#fff;border-radius:0 12px 12px 0}
-.later .k{font-family:var(--mono);font-size:22px;color:var(--mute);margin-top:6px;line-height:1.35}
-.later b{display:block;font-size:30px;font-weight:600;margin-bottom:6px}
-.later span{display:block;font-size:26px;color:var(--mute);line-height:1.35}
 
 /* =========================================================
    SLIDE : CONTRACT-FIRST
@@ -274,20 +254,6 @@ svg text{font-family:var(--display)}
 .pyr span{font-size:20px;opacity:.85;font-family:var(--mono)}
 
 /* =========================================================
-   SLIDE : ÉCO-CONCEPTION (grands chiffres)
-   ========================================================= */
-.eco{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:60px}
-.eco .col{border-top:4px solid var(--ink);padding-top:26px}
-.eco .k{font-family:var(--mono);font-size:22px;color:var(--mute)}
-.eco .big{font-size:110px;font-weight:700;letter-spacing:-.04em;line-height:1;margin:22px 0 10px;color:var(--ink)}
-.eco .big small{font-size:44px;font-weight:600;letter-spacing:-.01em}
-.eco .big.acc{color:var(--acc)}
-.eco p{font-size:26px;color:var(--mute);line-height:1.35}
-.eco ul{list-style:none;margin-top:24px}
-.eco li{font-size:24px;padding:10px 0;border-top:1px solid var(--line)}
-.honest{margin-top:44px;font-size:26px;padding:20px 26px;border-left:6px solid var(--acc);background:#fff;border-radius:0 10px 10px 0;max-width:1300px}
-
-/* =========================================================
    SLIDE : LIMITES
    ========================================================= */
 .limits{margin-top:50px;display:grid;grid-template-columns:1fr 90px 1fr;row-gap:0}
@@ -332,42 +298,21 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      1. COUVERTURE
      ===================================================== -->
-<section class="slide dark cover active" data-who="A" data-part="Introduction">
+<section class="slide dark cover active" data-part="Introduction">
   <div class="scale" id="scale"><div class="needle"></div></div>
   <h1 class="r" style="--d:.2s"><span>Location Auto</span><span class="acc">une architecture proportionnée</span></h1>
   <p class="lead r" style="--d:.45s">Comment et pourquoi nous avons construit notre application de gestion des locations automobiles.</p>
-  <div class="meta r" style="--d:.7s"><span><b>Orateur A</b> · <b>Orateur B</b> · <b>Orateur C</b></span><span>Architectures logicielles et éco-conception</span><span>Décembre 2026</span></div>
+  <div class="meta r" style="--d:.7s"><span>Oral d'architecture logicielle</span><span>Décembre 2026</span></div>
   <aside class="notes">
-    <li>Se présenter tous les trois (remplacer « Orateur A/B/C » par vos prénoms).</li>
+    <li>Se présenter tous les trois.</li>
     <li>Annoncer la promesse : on montre comment on a construit l'appli, et surtout pourquoi.</li>
   </aside>
 </section>
 
 <!-- =====================================================
-     2. PLAN DE L'ORAL (règle graduée)
-     ===================================================== -->
-<section class="slide" data-who="A" data-part="Introduction">
-  <h2 class="r">11 minutes, 7 parties, 3 voix</h2>
-  <div class="ruler">
-    <div class="bars">
-      <div class="seg A" style="flex:45;--d:.1s"><b>Besoin</b><span>0:45</span></div>
-      <div class="seg A" style="flex:120;--d:.2s"><b>Architecture globale</b><span>2:00</span></div>
-      <div class="seg B" style="flex:165;--d:.3s"><b>Infrastructure</b><span>2:45</span></div>
-      <div class="seg C" style="flex:180;--d:.4s"><b>Patterns</b><span>3:00</span></div>
-      <div class="seg C" style="flex:45;--d:.5s"><b>Tests</b><span>0:45</span></div>
-      <div class="seg B" style="flex:75;--d:.6s"><b>Éco</b><span>1:15</span></div>
-      <div class="seg A" style="flex:45;--d:.7s"><b>Fin</b><span>0:45</span></div>
-    </div>
-    <div class="axis r rf" style="--d:.8s"><span>0 min</span><span>5 min</span><span>11 min 15</span></div>
-  </div>
-  <div class="legend r" style="--d:.9s"><span><i style="background:#c9ccd1"></i>Orateur A · 3 min 30</span><span><i style="background:var(--ink)"></i>Orateur B · 4 min</span><span><i style="background:var(--acc)"></i>Orateur C · 3 min 45</span></div>
-  <aside class="notes"><li>Slide de transition : 10 secondes maximum.</li><li>Chaque partie est proportionnelle à son temps de parole.</li></aside>
-</section>
-
-<!-- =====================================================
      3. LE BESOIN
      ===================================================== -->
-<section class="slide" data-who="A" data-part="Introduction">
+<section class="slide" data-part="Introduction">
   <h2 class="r">Trois notions, reliées par le contrat</h2>
   <div class="trio">
     <div class="card r" style="--d:.15s"><h3>Client</h3><ul><li>nom, prénom</li><li>date de naissance</li><li>numéro de permis</li><li>adresse</li></ul></div>
@@ -389,7 +334,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      4. RÈGLES DANS LE TEMPS
      ===================================================== -->
-<section class="slide" data-who="A" data-part="Introduction" data-max="3">
+<section class="slide" data-part="Introduction" data-max="3">
   <h2 class="r">Le temps qui passe change l'état des contrats</h2>
   <div class="lanes">
     <div class="lane r" style="--d:.2s">
@@ -417,8 +362,8 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      5. SECTION : ARCHITECTURE GLOBALE
      ===================================================== -->
-<section class="slide dark section" data-who="A" data-part="Architecture globale">
-  <p class="who-big r">Orateur A · Architecture globale</p>
+<section class="slide dark section" data-part="Architecture globale">
+  <p class="who-big r">Architecture globale</p>
   <h2 class="r" style="--d:.15s">Un monolithe modulaire</h2>
   <p class="lead r" style="--d:.35s">Découpé en couches, puis par fonctionnalité.</p>
   <aside class="notes"><li>Transition : une phrase, puis slide suivante.</li></aside>
@@ -427,7 +372,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      6. SCHÉMA EN COUCHES
      ===================================================== -->
-<section class="slide" data-who="A" data-part="Architecture globale" data-max="2">
+<section class="slide" data-part="Architecture globale" data-max="2">
   <h2 class="r">Quatre couches, quatre fonctionnalités</h2>
   <svg class="body" viewBox="0 0 1664 640" width="1664" height="640" role="img" aria-label="Schéma en couches de l'application">
     <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#111214"/></marker>
@@ -436,7 +381,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
     <g class="r" style="--d:.15s"><rect x="0" y="0" width="1664" height="84" rx="12" class="sv-box"/><text x="30" y="52" font-size="30" font-weight="600" class="sv-ink">Front React</text><text class="desc sv-mute" x="410" y="52" font-size="26">un seul fichier HTML, servi par Spring Boot</text></g>
     <g class="r" style="--d:.3s"><path d="M120 88 V126" class="sv-line" marker-end="url(#ar)"/><text x="140" y="116" font-size="22" class="sv-mute" font-family="Geist Mono">JSON · /api/v1</text></g>
     <g class="r" style="--d:.4s"><rect x="0" y="130" width="1664" height="100" rx="12" class="sv-box"/><text x="30" y="190" font-size="30" font-weight="600" class="sv-ink">Interface REST</text><text class="desc sv-mute" x="410" y="190" font-size="26">contrôleurs · DTO · GestionErreurs</text></g>
-    <g class="r" style="--d:.55s"><rect x="0" y="250" width="1664" height="100" rx="12" class="sv-box" style="stroke:#ff4f00;stroke-width:3"/><text x="30" y="310" font-size="30" font-weight="600" class="sv-ink">Métier</text><text class="desc sv-mute" x="410" y="310" font-size="26">services · décorateurs · modèle sans JPA · écouteur de panne · tâche planifiée</text></g>
+    <g class="r" style="--d:.55s"><rect x="0" y="250" width="1664" height="100" rx="12" class="sv-box" style="stroke:#ff4f00;stroke-width:3"/><text x="30" y="310" font-size="30" font-weight="600" class="sv-ink">Métier</text><text class="desc sv-mute" x="410" y="310" font-size="24">services · décorateurs · chaînes de validation · modèle sans JPA · écouteur de panne · tâche planifiée</text></g>
     <g class="r" style="--d:.7s"><rect x="0" y="370" width="1664" height="100" rx="12" class="sv-box"/><text x="30" y="430" font-size="30" font-weight="600" class="sv-ink">Infrastructure</text><text class="desc sv-mute" x="410" y="430" font-size="26">accès base (*Bdd) · mappers · entités JPA · repositories</text></g>
     <g class="r" style="--d:.85s"><rect x="0" y="490" width="1664" height="84" rx="12" fill="#111214"/><text x="30" y="542" font-size="30" font-weight="600" fill="#e9eaec">PostgreSQL 17</text><text class="desc" x="410" y="542" font-size="26" fill="#9aa0a8">schéma versionné par Flyway</text></g>
     <!-- étape 2 : découpage vertical par fonctionnalité -->
@@ -449,7 +394,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
       <text x="873" y="205" text-anchor="middle" font-size="32" font-weight="600" font-family="Geist Mono" class="sv-ink">vehicule</text>
       <text x="1191" y="205" text-anchor="middle" font-size="32" font-weight="600" font-family="Geist Mono" class="sv-ink">contrat</text>
       <text x="1509" y="205" text-anchor="middle" font-size="32" font-weight="600" font-family="Geist Mono" class="sv-mute">commun</text>
-      <text x="1509" y="238" text-anchor="middle" font-size="20" class="sv-mute">exceptions, erreurs</text>
+      <text x="1509" y="238" text-anchor="middle" font-size="20" class="sv-mute">exceptions, validation</text>
     </g>
     <!-- étape 3 : sens des dépendances -->
     <g class="f fade" data-s="2">
@@ -465,7 +410,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      7. POURQUOI UN MONOLITHE
      ===================================================== -->
-<section class="slide" data-who="A" data-part="Architecture globale">
+<section class="slide" data-part="Architecture globale">
   <h2 class="r">Pourquoi un seul processus suffit</h2>
   <div class="equation">
     <div class="n r" style="--d:.15s">3 <small>notions</small></div><span class="op r" style="--d:.2s">+</span>
@@ -484,36 +429,31 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      8. SECTION : INFRASTRUCTURE
      ===================================================== -->
-<section class="slide dark section" data-who="B" data-part="Infrastructure">
-  <p class="who-big r">Orateur B · Choix d'infrastructure</p>
+<section class="slide dark section" data-part="Infrastructure">
+  <p class="who-big r">Choix d'infrastructure</p>
   <h2 class="r" style="--d:.15s">Le minimum qui garantit l'essentiel</h2>
   <p class="lead r" style="--d:.35s">Chaque choix, et l'alternative qu'on a écartée.</p>
-  <aside class="notes"><li>Transition vers l'orateur B.</li></aside>
+  <aside class="notes"><li>Transition : une phrase, puis slide suivante.</li></aside>
 </section>
 
 <!-- =====================================================
      9. CHOIX D'INFRA (1/2)
      ===================================================== -->
-<section class="slide" data-who="B" data-part="Infrastructure" data-max="4">
+<section class="slide" data-part="Infrastructure" data-max="3">
   <h2 class="r">Données et environnement</h2>
   <div class="choices tight">
     <div class="hd r" style="--d:.1s">Choisi</div><div class="hd r" style="--d:.1s">Écarté</div><div class="hd r" style="--d:.1s">Parce que</div>
     <div class="row f" data-s="1"><div class="pick">PostgreSQL + Flyway</div><div><span class="x">H2, MongoDB</span></div><div class="why">Contraintes SQL (unicités, CHECK, index unique partiel) = filet de sécurité derrière le métier. Schéma versionné.</div></div>
-    <div class="row f" data-s="2"><div class="pick">Docker Compose pour le développement</div><div><span class="x">Tout conteneuriser</span></div><div class="why">La base seule : le même environnement pour tout le groupe, en une commande.</div></div>
+    <div class="row f" data-s="2"><div class="pick">Docker Compose pour le développement</div><div><span class="x">Installation manuelle</span></div><div class="why">La base seule : le même environnement pour tout le groupe, en une commande.</div></div>
     <div class="row f" data-s="3"><div class="pick">Événements Spring synchrones</div><div><span class="x">Kafka, RabbitMQ</span></div><div class="why">Traités dans la transaction de la panne : un crash annule tout, rien n'est perdu.</div></div>
   </div>
-  <div class="later f" data-s="4">
-    <p class="k">Pour un vrai déploiement</p>
-    <div><b>Un 2ᵉ Compose de production</b><span>tous les services, derrière Nginx en reverse proxy</span></div>
-    <div><b>Des événements asynchrones ?</b><span>une file d'attente persistante dans PostgreSQL, pas seulement en mémoire</span></div>
-  </div>
-  <aside class="notes"><li>Un clic par ligne ; l'alternative écartée se barre toute seule.</li><li>Index unique partiel : « un seul contrat actif par véhicule ». Hibernate valide le schéma au démarrage (ddl-auto: validate).</li><li>Clic 2 : ce Compose ne sert qu'au développement, il ne lance que PostgreSQL.</li><li>Clic 3 : l'événement de panne est traité dans la même transaction que la panne : si l'appli plante, tout est annulé, aucun événement n'est perdu.</li><li>Clic 4 : en production, un second Compose déploierait tous les services derrière Nginx (reverse proxy). Et si un traitement devenait asynchrone, on stockerait les événements dans une file persistante en base (PostgreSQL) plutôt qu'en mémoire, pour ne rien perdre en cas de crash.</li></aside>
+  <aside class="notes"><li>Un clic par ligne ; l'alternative écartée se barre toute seule.</li><li>Index unique partiel : « un seul contrat actif par véhicule ». Hibernate valide le schéma au démarrage (ddl-auto: validate).</li><li>Clic 2 : en développement, Docker Compose ne lance que PostgreSQL : chacun a la même base sans rien installer.</li><li>Clic 3 : l'événement de panne est traité dans la même transaction que la panne : si l'appli plante, tout est annulé, aucun événement n'est perdu.</li></aside>
 </section>
 
 <!-- =====================================================
      10. CHOIX D'INFRA (2/2)
      ===================================================== -->
-<section class="slide" data-who="B" data-part="Infrastructure">
+<section class="slide" data-part="Infrastructure">
   <h2 class="r">API, front et temps</h2>
   <div class="choices">
     <div class="hd r" style="--d:.1s">Choisi</div><div class="hd r" style="--d:.1s">Écarté</div><div class="hd r" style="--d:.1s">Parce que</div>
@@ -527,7 +467,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      11. CONTRACT-FIRST
      ===================================================== -->
-<section class="slide" data-who="B" data-part="Infrastructure" data-max="3">
+<section class="slide" data-part="Infrastructure" data-max="3">
   <h2 class="r">Le contrat d'API est généré depuis le code</h2>
   <svg class="contract" viewBox="0 0 1664 560" width="1664" height="560" role="img" aria-label="springdoc-openapi génère la spécification /v3/api-docs.yaml depuis le code Java, le front en génère son client">
     <defs><marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff4f00"/></marker></defs>
@@ -558,26 +498,26 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
     </g>
     <g class="f" data-s="3">
       <text x="832" y="440" text-anchor="middle" font-size="28" class="sv-ink">La spécification suit toujours le code : elle ne peut pas diverger.</text>
-      <text x="832" y="490" text-anchor="middle" font-size="24" class="sv-mute">Si une route change, le front ne compile plus tant que son client n'est pas régénéré.</text>
+      <text x="832" y="490" text-anchor="middle" font-size="24" class="sv-mute">Un test d'intégration vérifie que ses routes sont exactement celles des contrôleurs.</text>
     </g>
   </svg>
-  <aside class="notes"><li>Arrivée : le code Java est la seule source de vérité.</li><li>Clic 1 : springdoc-openapi lit les contrôleurs et les DTO et génère la spécification OpenAPI. Personne ne l'écrit à la main.</li><li>Clic 2 : le front génère son propre client TypeScript à partir de cette spécification.</li><li>Clic 3 : la spécification ne peut plus diverger du code, et le compilateur du front signale tout changement d'API. Un test d'intégration vérifie que les routes de la spécification sont exactement celles des contrôleurs.</li></aside>
+  <aside class="notes"><li>Arrivée : le code Java est la seule source de vérité.</li><li>Clic 1 : springdoc-openapi lit les contrôleurs et les DTO et génère la spécification OpenAPI. Personne ne l'écrit à la main.</li><li>Clic 2 : le front génère son propre client TypeScript à partir de cette spécification.</li><li>Clic 3 : la spécification ne peut plus diverger du code. Un test d'intégration vérifie que les routes de la spécification sont exactement celles des contrôleurs. Après un changement d'API, pnpm run api:exporter régénère les types et le compilateur du front signale les écarts.</li></aside>
 </section>
 
 <!-- =====================================================
      12. SECTION : PATTERNS
      ===================================================== -->
-<section class="slide dark section" data-who="C" data-part="Patterns">
-  <p class="who-big r">Orateur C · Choix de conception</p>
+<section class="slide dark section" data-part="Patterns">
+  <p class="who-big r">Choix de conception</p>
   <h2 class="r" style="--d:.15s">Chaque pattern règle un problème précis</h2>
-  <p class="lead r" style="--d:.35s">Décorateur, Observer, inversion de dépendance, machine à états.</p>
-  <aside class="notes"><li>Transition vers l'orateur C.</li></aside>
+  <p class="lead r" style="--d:.35s">Chaîne de responsabilité, décorateur, Observer, inversion de dépendance, machine à états.</p>
+  <aside class="notes"><li>Transition : une phrase, puis slide suivante.</li></aside>
 </section>
 
 <!-- =====================================================
      13. DÉCORATEUR
      ===================================================== -->
-<section class="slide" data-who="C" data-part="Patterns" data-max="3">
+<section class="slide" data-part="Patterns" data-max="3">
   <h2 class="r">Décorateur : l'unicité sans toucher au service</h2>
   <div class="deco">
     <div class="r" style="--d:.2s">
@@ -592,13 +532,13 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
       <div class="f" data-s="3"><h3>Pièges évités</h3><ul><li>Auto-injection : <span class="mono">@Qualifier</span></li><li>Transaction sur le décorateur</li><li>Permis normalisé avant la vérification</li></ul></div>
     </div>
   </div>
-  <aside class="notes"><li>Arrivée : le service seul.</li><li>Clic 1 : le décorateur l'enveloppe.</li><li>Clic 2 : écart assumé avec la correction du TD (composition au lieu d'héritage). La chaîne de responsabilité de l'exercice 4 est conservée : EtapeValidation, une règle par maillon. La réservation utilise la même chaîne (créneau, panne, véhicule rendu, chevauchement).</li><li>Clic 3 : les pièges évités. Même chose pour VehiculeServiceValidant.</li></aside>
+  <aside class="notes"><li>Arrivée : le service seul.</li><li>Clic 1 : le décorateur l'enveloppe.</li><li>Clic 2 : écart assumé avec la correction du TD (composition au lieu d'héritage). La chaîne de responsabilité de l'exercice 4 est conservée : EtapeValidation, une règle par maillon, la première règle non respectée arrête la chaîne. La réservation utilise la même chaîne (créneau non passé, véhicule hors panne, véhicule rendu, chevauchement).</li><li>Clic 3 : les pièges évités. Même chose pour VehiculeServiceValidant.</li></aside>
 </section>
 
 <!-- =====================================================
      14. CYCLE CASSÉ : OBSERVER + INVERSION DE DÉPENDANCE
      ===================================================== -->
-<section class="slide" data-who="C" data-part="Patterns" data-max="3">
+<section class="slide" data-part="Patterns" data-max="3">
   <h2 class="r">Casser le cycle vehicule ↔ contrat</h2>
   <svg class="body" style="margin-top:36px" viewBox="0 0 1664 640" width="1664" height="640" role="img" aria-label="Le cycle de dépendances remplacé par un événement et une interface">
     <defs>
@@ -650,7 +590,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      15. MACHINE À ÉTATS
      ===================================================== -->
-<section class="slide" data-who="C" data-part="Patterns" data-max="2">
+<section class="slide" data-part="Patterns" data-max="2">
   <h2 class="r">Le contrat refuse lui-même les transitions interdites</h2>
   <svg class="body" style="margin-top:40px" viewBox="0 0 1664 560" width="1664" height="560" role="img" aria-label="Machine à états du contrat">
     <defs><marker id="arm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#111214"/></marker></defs>
@@ -679,7 +619,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      16. MODÈLE SÉPARÉ + GESTION DES ERREURS
      ===================================================== -->
-<section class="slide" data-who="C" data-part="Patterns">
+<section class="slide" data-part="Patterns">
   <h2 class="r">Séparer pour tester, centraliser pour répondre</h2>
   <div class="split">
     <div>
@@ -712,7 +652,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      17. FIABILITÉ ET TESTS
      ===================================================== -->
-<section class="slide" data-who="C" data-part="Fiabilité et tests" data-max="3">
+<section class="slide" data-part="Fiabilité et tests" data-max="3">
   <h2 class="r">Concurrence maîtrisée, règles prouvées</h2>
   <div class="split" style="margin-top:50px">
     <div class="lock r" style="--d:.2s">
@@ -731,33 +671,19 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
         <div class="p2"><b>Unitaires interface</b><span>@WebMvcTest</span></div>
         <div class="p3"><b>Unitaires métier et infrastructure</b><span>sans Docker, rapides</span></div>
       </div>
+      <p class="small" style="margin-top:22px;text-align:center">Couverture JaCoCo : <b style="color:var(--ink)">98 %</b> des instructions · <span class="mono">./mvnw verify</span> en CI à chaque push</p>
     </div>
   </div>
-  <aside class="notes"><li>Clic 1 : la première réservation prend le verrou, la seconde attend.</li><li>Clic 2 : la seconde voit le chevauchement et reçoit un 409. Un test d'intégration le prouve.</li><li>Clic 3 : la pyramide ; le README contient le tableau règle → test.</li></aside>
-</section>
-
-<!-- =====================================================
-     18. ÉCO-CONCEPTION
-     ===================================================== -->
-<section class="slide" data-who="B" data-part="Éco-conception">
-  <h2 class="r">La sobriété comme critère de choix</h2>
-  <div class="eco">
-    <div class="col r" style="--d:.15s"><p class="k">Infrastructure</p><div class="big">1 + 1</div><p>un processus et une base. Pas de broker, pas de second serveur.</p></div>
-    <div class="col r" style="--d:.3s"><p class="k">Traitements</p><div class="big">0 <small>écriture</small></div><p>si rien n'a changé.</p><ul><li>Tâche planifiée ciblée sur les échéances dépassées</li><li><span class="mono">@EntityGraph</span> : pas de N+1</li><li>Index adaptés au planning</li></ul></div>
-    <div class="col r" style="--d:.45s"><p class="k">Front</p><div class="big acc"><span class="count" data-to="109">0</span> <small>Ko</small></div><p>compressé, en un seul bundle.</p><ul><li>~30 dépendances npm retirées</li><li>Rafraîchi seulement si l'onglet est visible</li><li>Police système, aucune image</li></ul></div>
-  </div>
-  <p class="honest f" data-s="1">Ce sont des choix de sobriété, <b>pas des mesures</b> : nous n'avons mesuré ni énergie ni CO₂.</p>
-  <aside class="notes"><li>Les trois niveaux : infra, traitements, front.</li><li>Clic 1 : l'honnêteté. Aucune mesure n'a été faite ; c'est la première piste d'amélioration.</li></aside>
+  <aside class="notes"><li>Clic 1 : la première réservation prend le verrou, la seconde attend.</li><li>Clic 2 : la seconde voit le chevauchement et reçoit un 409. Un test d'intégration le prouve.</li><li>Clic 3 : la pyramide ; le README contient le tableau règle → test. JaCoCo mesure 98 % des instructions et 96 % des branches couvertes. GitHub Actions lance ./mvnw verify à chaque push.</li></aside>
 </section>
 
 <!-- =====================================================
      19. LIMITES ET PISTES
      ===================================================== -->
-<section class="slide" data-who="A" data-part="Conclusion">
+<section class="slide" data-part="Conclusion">
   <h2 class="r">Ce qu'on améliorerait ensuite</h2>
   <div class="limits">
     <div class="hd r" style="--d:.1s">Limite assumée</div><div class="hd r" style="--d:.1s"></div><div class="hd r" style="--d:.1s">Piste</div>
-    <div class="l r" style="--d:.2s">Aucune mesure d'éco-conception</div><div class="arrow r" style="--d:.25s">→</div><div class="p r" style="--d:.3s">EcoIndex, taille des transferts, nombre de requêtes</div>
     <div class="l r" style="--d:.35s">Pas de pagination des listes</div><div class="arrow r" style="--d:.4s">→</div><div class="p r" style="--d:.45s">Paginer contrats, clients, véhicules</div>
     <div class="l r" style="--d:.5s">Rafraîchissement par polling (20 s)</div><div class="arrow r" style="--d:.55s">→</div><div class="p r" style="--d:.6s">Notifications serveur (SSE)</div>
     <div class="l r" style="--d:.65s">Tâche planifiée toutes les 10 s</div><div class="arrow r" style="--d:.7s">→</div><div class="p r" style="--d:.75s">Une minute suffit</div>
@@ -769,10 +695,10 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <!-- =====================================================
      20. CONCLUSION
      ===================================================== -->
-<section class="slide dark closing" data-who="A" data-part="Conclusion">
+<section class="slide dark closing" data-part="Conclusion">
   <h2 class="r">Une architecture <span class="acc">proportionnée</span> au besoin.</h2>
   <div class="take">
-    <div class="r" style="--d:.3s"><b>Simple à faire tourner</b><span>un processus, une base, une commande</span></div>
+    <div class="r" style="--d:.3s"><b>Simple à faire tourner</b><span>un processus, une base, deux commandes</span></div>
     <div class="r" style="--d:.45s"><b>Rigoureuse là où ça compte</b><span>transactions, verrou, contraintes, machine à états</span></div>
     <div class="r" style="--d:.6s"><b>Justifiée</b><span>chaque choix a une alternative écartée</span></div>
   </div>
@@ -787,9 +713,9 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <div class="notes-panel" id="notes" aria-live="polite"></div>
 <nav class="deck-controls" aria-label="Navigation">
   <button id="bPrev" aria-label="Précédent">←</button>
-  <span class="count" id="count">1 / 20</span>
+  <span class="count" id="count">1 / 18</span>
   <button id="bNext" aria-label="Suivant">→</button>
-  <button id="bNotes" aria-label="Notes de l'orateur">Notes (N)</button>
+  <button id="bNotes" aria-label="Notes de présentation">Notes (N)</button>
   <button id="bFull" aria-label="Plein écran">Plein écran (F)</button>
 </nav>
 
@@ -814,8 +740,7 @@ const maxOf = s => Math.max(+(s.dataset.max || 0), ...[...s.querySelectorAll('[d
 slides.forEach((s, i) => {
   const f = document.createElement('div');
   f.className = 'foot';
-  f.innerHTML = '<span>Location Auto · oral d\'architecture</span><span class="who"><b></b><span></span><span></span></span>';
-  f.querySelector('b').textContent = s.dataset.who || '';
+  f.innerHTML = '<span>Location Auto · oral d\'architecture</span><span class="who"><span></span><span></span></span>';
   const sp = f.querySelectorAll('.who > span');
   sp[0].textContent = s.dataset.part || '';
   sp[1].textContent = (i + 1) + ' / ' + slides.length;
@@ -829,15 +754,6 @@ for (let x = 128; x <= 1792; x += 32) {
   t.className = 'tick' + ((x - 128) % 160 === 0 ? ' big' : '');
   t.style.left = x + 'px';
   sc.appendChild(t);
-}
-
-/* Compteur animé (éco-conception) */
-function countUp(s) {
-  s.querySelectorAll('.count').forEach(el => {
-    const to = +el.dataset.to, t0 = performance.now();
-    const tick = t => { const k = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-  });
 }
 
 /* Barres du verrou pessimiste (slide tests) */
@@ -862,7 +778,7 @@ function show(i, st) {
   if (changed) slides.forEach((s, k) => { if (k !== i) s.classList.remove('active', 'visible'); });
   cur = i; step = st;
   const s = slides[i];
-  if (changed) { s.classList.remove('visible'); void s.offsetWidth; s.classList.add('active', 'visible'); countUp(s); }
+  if (changed) { s.classList.remove('visible'); void s.offsetWidth; s.classList.add('active', 'visible'); }
   applyStep(s);
   count.textContent = (i + 1) + ' / ' + slides.length;
   bar.style.width = ((i + 1) / slides.length * 100) + '%';
