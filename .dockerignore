@@ -1,4 +1,12 @@
 **
-!target/
-target/*
-!target/location-auto-*.jar
+!pom.xml
+!src/
+src/test/
+src/main/resources/static/index.html
+!front/
+front/node_modules/
+front/dist/
+front/.parcel-cache/
+front/bundle.html
+front/.env*
+front/.npmrc
