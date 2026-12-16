@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Location Auto : oral d'architecture</title>
-<meta name="claude:search" content="Diaporama animé de 18 slides pour un oral d'architecture logicielle sur une application de location de voitures. On avance au clic ou aux flèches, chaque slide révèle ses éléments étape par étape et affiche des notes d'orateur avec la touche N. Fond aluminium, encre noire et accent orange, schémas animés des couches, du cycle de dépendances et de la machine à états.">
+<meta name="claude:search" content="Diaporama animé de 19 slides pour un oral d'architecture logicielle sur une application de location de voitures. On avance au clic ou aux flèches, chaque slide révèle ses éléments étape par étape et affiche des notes d'orateur avec la touche N. Fond aluminium, encre noire et accent orange, schémas animés des couches, du cycle de dépendances et de la machine à états.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
@@ -50,6 +50,17 @@ p,li{font-size:30px;line-height:1.4}
 .dark .small{color:var(--nmute)}
 .acc{color:var(--acc)}
 .body{margin-top:56px}
+
+/* Sommaire */
+.toc{margin-top:54px;position:relative}
+.toc .it{position:relative;display:grid;grid-template-columns:100px 500px 1fr 200px;align-items:baseline;padding:21px 0 23px}
+.toc .it::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:var(--line);transform-origin:left}
+.toc .it:last-child::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--line);transform-origin:left}
+.slide.visible .toc .it::before,.slide.visible .toc .it:last-child::after{animation:grow 1s var(--e) both;animation-delay:var(--d,0s)}
+.toc .n{font-family:var(--mono);font-size:28px;color:var(--acc)}
+.toc b{font-size:40px;font-weight:600;letter-spacing:-.015em}
+.toc span{font-size:27px;color:var(--mute)}
+.toc i{font-style:normal;font-family:var(--mono);font-size:24px;color:var(--mute);text-align:right;white-space:nowrap}
 
 /* Pied de slide (rempli par le script) */
 .foot{position:absolute;left:128px;right:128px;bottom:56px;display:flex;justify-content:space-between;align-items:center;font-size:22px;color:var(--mute)}
@@ -307,6 +318,22 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
     <li>Se présenter tous les trois.</li>
     <li>Annoncer la promesse : on montre comment on a construit l'appli, et surtout pourquoi.</li>
   </aside>
+</section>
+
+<!-- =====================================================
+     2. SOMMAIRE
+     ===================================================== -->
+<section class="slide" data-part="Introduction">
+  <h2 class="r">Sommaire</h2>
+  <div class="toc">
+    <div class="it r" style="--d:0.15s"><span class="n">01</span><b>Le besoin</b><span>Trois notions, des règles qui dépendent du temps</span><i>slides 3–4</i></div>
+    <div class="it r" style="--d:0.27s"><span class="n">02</span><b>Architecture globale</b><span>Un monolithe modulaire, en couches puis par fonctionnalité</span><i>slides 5–7</i></div>
+    <div class="it r" style="--d:0.39s"><span class="n">03</span><b>Choix d'infrastructure</b><span>Données, API, front et contrat d'API généré</span><i>slides 8–11</i></div>
+    <div class="it r" style="--d:0.51s"><span class="n">04</span><b>Patterns</b><span>Chaîne de responsabilité, décorateur, Observer, machine à états</span><i>slides 12–16</i></div>
+    <div class="it r" style="--d:0.63s"><span class="n">05</span><b>Fiabilité et tests</b><span>Concurrence maîtrisée, pyramide de tests, couverture</span><i>slide 17</i></div>
+    <div class="it r" style="--d:0.75s"><span class="n">06</span><b>Limites et conclusion</b><span>Ce que nous assumons, ce que nous retenons</span><i>slides 18–19</i></div>
+  </div>
+  <aside class="notes"><li>Slide de transition : 10 secondes maximum.</li><li>Lire les six titres, sans détailler.</li></aside>
 </section>
 
 <!-- =====================================================
@@ -713,7 +740,7 @@ body:hover .deck-controls,.deck-controls:focus-within{opacity:1}
 <div class="notes-panel" id="notes" aria-live="polite"></div>
 <nav class="deck-controls" aria-label="Navigation">
   <button id="bPrev" aria-label="Précédent">←</button>
-  <span class="count" id="count">1 / 18</span>
+  <span class="count" id="count">1 / 19</span>
   <button id="bNext" aria-label="Suivant">→</button>
   <button id="bNotes" aria-label="Notes de présentation">Notes (N)</button>
   <button id="bFull" aria-label="Plein écran">Plein écran (F)</button>
