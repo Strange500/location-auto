@@ -6,6 +6,8 @@ Le projet requiert un JDK 21. Le wrapper `./mvnw` fournit Maven. PostgreSQL est 
 
 Le profil `demo` ajoute trois clients, quatre véhicules et six contrats fictifs au premier chargement. Son SQL utilise le premier numéro de permis fictif comme repère et insère le jeu en une instruction atomique. Un redémarrage conserve les contrats modifiés. Les échéances sont calculées au moment du premier chargement. Pour rejouer un scénario avec de nouvelles dates, utilisez une base de développement dédiée. [Jeu de démonstration](../src/main/resources/demo/donnees.sql)
 
+La [pile de production](../compose.prod.yml) utilise les noms complets des images Docker Hub pour fonctionner avec Podman sans registre par défaut. L’image officielle Nginx génère sa configuration depuis [le modèle](../deploy/nginx.conf) avec les serveurs DNS du conteneur. La [procédure Podman](../README.md#déployer-la-pile-complète) évite les déconnexions de Testcontainers entre deux tests.
+
 ## Front
 
 Le front publié ([static/index.html](../src/main/resources/static/index.html)) est un fichier unique généré depuis [front](../front). Après un changement d’API, démarrez le back et lancez `pnpm run api:exporter` depuis `front/` pour régénérer les types depuis Springdoc. Après une modification du front, lancez `pnpm install` puis `pnpm run publier` dans `front/` (Node 18+ et pnpm). Le script régénère le client TypeScript depuis Springdoc, vérifie les types, compile avec Parcel et copie le résultat. `pnpm dev` sert le front avec rechargement à chaud et redirige `/api` vers le port 3000.

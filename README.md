@@ -207,11 +207,28 @@ Le profil `demo` ajoute trois clients, quatre véhicules et six contrats au prem
 
 ### Déployer la pile complète
 
-Depuis la racine, définissez `DB_PASSWORD` puis lancez :
+Avec Docker Engine et Docker Compose v2, définissez `DB_PASSWORD` dans le fichier `.env` ou dans l’environnement, puis lancez depuis la racine :
 
 ```sh
 ./mvnw clean verify
 docker compose -f compose.prod.yml up -d --build --wait
+```
+
+Avec Podman sans privilèges et `podman-compose`, utilisez cette variante depuis la racine. Le service temporaire reste disponible entre les tests PostgreSQL et s’arrête à la sortie du sous-shell. Le fichier `.env` doit contenir `DB_PASSWORD` si la variable n’est pas déjà exportée.
+
+```sh
+(
+  set -e
+  dossier=$(mktemp -d "$XDG_RUNTIME_DIR/location.XXXXXX")
+  export DOCKER_HOST="unix://$dossier/podman.sock" TESTCONTAINERS_RYUK_DISABLED=true
+  podman system service --time=0 "$DOCKER_HOST" &
+  pid=$!
+  trap 'kill "$pid"' EXIT
+  ./mvnw clean verify
+) && podman-compose -f compose.prod.yml up -d --build
+podman-compose -f compose.prod.yml ps
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8088/
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8088/api/v1/vehicules
 ```
 
 Nginx sert le front et l’API sur `http://127.0.0.1:8088`. Le JAR contient le front publié. PostgreSQL conserve ses données dans un volume propre à cette pile. `HTTP_BIND` et `HTTP_PORT` règlent l’écoute de Nginx. Pour une exposition publique, prévoyez TLS et un contrôle d’accès en amont : l’API du TP est sans authentification.
